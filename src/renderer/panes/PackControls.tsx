@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { STRINGS as S } from "../i18n/strings";
+import { useStrings } from "../i18n";
 import { buildReport, buildReviewPack, type ReportIds, type WorkbenchView } from "../state/workbench";
 
 const PACK_FILENAME = "spice-rewind-review.md";
@@ -16,6 +16,7 @@ function reportName(ids: ReportIds | undefined): string {
 }
 
 export function PackControls({ view, reportIds }: { view: WorkbenchView; reportIds?: ReportIds }) {
+  const S = useStrings();
   const [status, setStatus] = useState<Status>({ kind: "none" });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const area = useRef<HTMLTextAreaElement | null>(null);

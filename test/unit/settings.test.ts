@@ -24,14 +24,18 @@ describe('desktop settings', () => {
 
   it('round-trips through an atomic write and leaves no temp file', async () => {
     const file = join(tmp(), 'sub', 'settings.json');
-    await saveSettings(file, { folder: 'D:\\设计\\板子', reducedEffects: true });
-    expect(await loadSettings(file)).toEqual({ folder: 'D:\\设计\\板子', reducedEffects: true });
+    await saveSettings(file, { folder: 'D:\\设计\\板子', reducedEffects: true, language: 'zh' });
+    expect(await loadSettings(file)).toEqual({ folder: 'D:\\设计\\板子', reducedEffects: true, language: 'zh' });
     expect(() => readFileSync(`${file}.tmp`)).toThrow();
   });
 
   it('drops unknown and ill-typed fields', () => {
     expect(sanitizeSettings({ folder: 42, reducedEffects: 'yes', extra: 1 })).toEqual(DEFAULT_SETTINGS);
     expect(sanitizeSettings(null)).toEqual(DEFAULT_SETTINGS);
-    expect(sanitizeSettings({ folder: null }, { folder: 'x', reducedEffects: true })).toEqual({ folder: null, reducedEffects: true });
+    expect(sanitizeSettings({ language: 'fr' }).language).toBe('en');
+    expect(sanitizeSettings({ language: 'fr' }, { ...DEFAULT_SETTINGS, language: 'zh' }).language).toBe('zh');
+    expect(sanitizeSettings({ language: 'zh' }).language).toBe('zh');
+    expect(sanitizeSettings({ folder: 'a' }).language).toBe('en'); // old settings file without the field
+    expect(sanitizeSettings({ folder: null }, { folder: 'x', reducedEffects: true, language: 'zh' })).toEqual({ folder: null, reducedEffects: true, language: 'zh' });
   });
 });

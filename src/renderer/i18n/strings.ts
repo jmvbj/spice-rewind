@@ -1,8 +1,9 @@
-// Centralized UI strings (English). Task 17.1 swaps this for a locale table.
+// English UI strings: the source of truth for the key shape. Chinese lives in zh.ts.
 export const STRINGS = {
   product: "SPICE REWIND",
   tagline: "1973 card-deck netlists, revived",
   reducedEffects: "Reduced effects",
+  language: "Language",
   timeline: {
     title: "TIMELINE",
     inputs: "FILE INPUTS",
@@ -36,6 +37,7 @@ export const STRINGS = {
   },
   demo: {
     load: "LOAD DEMO SAMPLES",
+    caption: "RP2354A + AXP173 board — rev B removed R13 (4.7k pull-up on IO1/SCL)",
     loadReannotated: "LOAD RE-ANNOTATED DEMO",
     reannotatedCaption:
       "rev C only re-numbered 12 parts — designator mode shows noise, topology mode shows 0 real changes",
@@ -95,4 +97,6 @@ export const STRINGS = {
   },
 } as const;
 
-export type Strings = typeof STRINGS;
+/** Widens literal string types so other languages can supply different text. */
+export type Widen<T> = T extends string ? string : { -readonly [K in keyof T]: Widen<T[K]> };
+export type Strings = Widen<typeof STRINGS>;

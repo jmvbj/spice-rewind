@@ -1,4 +1,4 @@
-import { STRINGS as S } from "../i18n/strings";
+import { useStrings } from "../i18n";
 import { isDiffEmpty, type AsciiSelection, type ComponentRef, type DiffMode, type DiffReport } from "../../core";
 import type { WorkbenchView } from "../state/workbench";
 import { Pane } from "./Pane";
@@ -32,6 +32,7 @@ export function DiffPane({
   /** Clicking a diff line or touched net selects it in the ASCII view. */
   onSelect?: (selection: AsciiSelection) => void;
 }) {
+  const S = useStrings();
   const { diff, diffError } = view;
   return (
     <Pane id="diff" title={S.diff.title}>

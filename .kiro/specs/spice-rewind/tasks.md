@@ -218,14 +218,14 @@ Environment notes (Windows PowerShell):
 - [x] 15. Checkpoint - Desktop app, MCP and hook work
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 16. Lower priority: ASCII view and encoding extras (droppable)
+- [x] 16. Lower priority: ASCII view and encoding extras (droppable)
   - [x] 16.1 Implement the ASCII view builder
     - In `src/core/asciiView.ts` implement `buildAsciiView(model, selection)`: depth-2 tree for a component or net center, first 10 pins in Natural_Sort order plus an omitted-count line for ground or power nets over 10 pins, `NOT_FOUND` error naming a missing selection, printable ASCII only.
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6_
   - [ ]* 16.2 Write property test for ASCII output
     - **Property 10: ASCII view uses only printable ASCII**
     - **Validates: Requirements 19.6**
-  - [-] 16.3 Wire the ASCII view into the UI and outputs
+  - [x] 16.3 Wire the ASCII view into the UI and outputs
     - Add component and net selection to the right pane and pass the ASCII view into `buildAiPack` and the Review_Report in the web and desktop UIs.
     - _Requirements: 8.2, 18.4, 19.1_
   - [ ]* 16.4 Write BOM and encoding edge-case tests
@@ -233,10 +233,10 @@ Environment notes (Windows PowerShell):
     - _Requirements: 1.2, 1.4, 1.5, 3.1_
 
 - [ ] 17. Lower priority: bilingual UI (droppable)
-  - [~] 17.1 Add the i18n layer
+  - [x] 17.1 Add the i18n layer
     - In `src/renderer/i18n/` add English and Chinese dictionaries, a `t(key)` helper with English fallback for missing keys, and a language toggle control that switches all labels without restart. Default to English.
     - _Requirements: 12.1, 12.2, 12.5_
-  - [~] 17.2 Persist the language and apply it to web and desktop
+  - [x] 17.2 Persist the language and apply it to web and desktop
     - Persist the language (desktop settings file, web `localStorage`) and apply it on next launch in both builds.
     - _Requirements: 12.3, 12.4_
 

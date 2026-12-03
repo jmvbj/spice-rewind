@@ -13,6 +13,8 @@ export interface DesktopSettings {
   /** Last watched folder; null when none was chosen yet. */
   folder: string | null;
   reducedEffects: boolean;
+  /** UI language; invalid persisted values fall back to 'en'. */
+  language: 'en' | 'zh';
 }
 
 export interface WatchStarted {

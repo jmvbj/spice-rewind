@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from "react";
-import { STRINGS as S } from "../i18n/strings";
+import { useStrings } from "../i18n";
 import type { DemoSamples, SlotId, SlotParse } from "../state/workbench";
 import type { Workbench } from "../state/useWorkbench";
 import { Pane } from "./Pane";
@@ -12,6 +12,7 @@ interface SlotProps {
 }
 
 function Slot({ slot, label, parsed, wb }: SlotProps) {
+  const S = useStrings();
   const inputId = `file-${slot}`;
   return (
     <div className="slot">
@@ -73,6 +74,7 @@ export function TimelinePane({
   demo?: DemoSamples;
   reannotatedDemo?: DemoSamples;
 }) {
+  const S = useStrings();
   const [over, setOver] = useState(false);
   const { old, new: next } = wb.view;
 
@@ -102,7 +104,7 @@ export function TimelinePane({
             >
               {S.demo.load}
             </button>
-            <p className="dim">{demo.caption}</p>
+            <p className="dim">{S.demo.caption}</p>
           </div>
         )}
         {reannotatedDemo && (
@@ -114,7 +116,7 @@ export function TimelinePane({
             >
               {S.demo.loadReannotated}
             </button>
-            <p className="dim">{reannotatedDemo.caption}</p>
+            <p className="dim">{S.demo.reannotatedCaption}</p>
           </div>
         )}
         <h3 className="section-title">{S.timeline.inputs}</h3>

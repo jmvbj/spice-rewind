@@ -1,9 +1,10 @@
-import { STRINGS as S } from "../i18n/strings";
+import { useStrings } from "../i18n";
 import { formatTime } from "../state/timeline";
 import type { DesktopWorkbench } from "../state/useDesktopWorkbench";
 import { Pane } from "./Pane";
 
 export function VersionTimelinePane({ wb }: { wb: DesktopWorkbench }) {
+  const S = useStrings();
   const { timeline: t } = wb;
   return (
     <Pane id="timeline" title={S.timeline.title}>

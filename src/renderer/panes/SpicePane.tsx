@@ -1,5 +1,5 @@
 import type { AsciiSelection } from "../../core";
-import { STRINGS as S } from "../i18n/strings";
+import { useStrings } from "../i18n";
 import { summarizeFindings, type ReportIds, type WorkbenchView } from "../state/workbench";
 import { Pane } from "./Pane";
 import { PackControls } from "./PackControls";
@@ -16,6 +16,7 @@ export function SpicePane({
   reportIds?: ReportIds;
   onSelectAscii: (selection: AsciiSelection | null) => void;
 }) {
+  const S = useStrings();
   const loaded = view.new !== null;
   const sum = summarizeFindings(view.findings);
   return (
