@@ -35,8 +35,8 @@ function WebApp({ demo, reannotatedDemo }: { demo?: DemoSamples; reannotatedDemo
   return (
     <Shell>
       <TimelinePane wb={wb} demo={demo} reannotatedDemo={reannotatedDemo} />
-      <DiffPane view={wb.view} onModeChange={wb.setDiffMode} />
-      <SpicePane view={wb.view} onChangedOnly={wb.setChangedNetsOnly} />
+      <DiffPane view={wb.view} onModeChange={wb.setDiffMode} onSelect={wb.selectAscii} />
+      <SpicePane view={wb.view} onChangedOnly={wb.setChangedNetsOnly} onSelectAscii={wb.selectAscii} />
     </Shell>
   );
 }
@@ -46,10 +46,11 @@ function DesktopApp({ api }: { api: SpiceRewindApi }) {
   return (
     <Shell>
       <VersionTimelinePane wb={wb} />
-      <DiffPane view={wb.view} onModeChange={wb.setDiffMode} />
+      <DiffPane view={wb.view} onModeChange={wb.setDiffMode} onSelect={wb.selectAscii} />
       <SpicePane
         view={wb.view}
         onChangedOnly={wb.setChangedNetsOnly}
+        onSelectAscii={wb.selectAscii}
         reportIds={{ oldSeq: wb.timeline.oldSeq, newSeq: wb.timeline.newSeq }}
       />
     </Shell>

@@ -1,3 +1,4 @@
+import type { AsciiSelection } from "../../core";
 import { STRINGS as S } from "../i18n/strings";
 import { summarizeFindings, type ReportIds, type WorkbenchView } from "../state/workbench";
 import { Pane } from "./Pane";
@@ -7,11 +8,13 @@ export function SpicePane({
   view,
   onChangedOnly,
   reportIds,
+  onSelectAscii,
 }: {
   view: WorkbenchView;
   onChangedOnly: (value: boolean) => void;
   /** Desktop only: snapshot sequence numbers, used in report labels and the default file name. */
   reportIds?: ReportIds;
+  onSelectAscii: (selection: AsciiSelection | null) => void;
 }) {
   const loaded = view.new !== null;
   const sum = summarizeFindings(view.findings);
@@ -20,6 +23,43 @@ export function SpicePane({
       <div className="pack-bar">
         <PackControls view={view} reportIds={reportIds} />
       </div>
+      <h3 className="section-title">{S.ascii.title}</h3>
+      {view.new?.model ? (
+        <>
+          <label className="ascii-select">
+            {S.ascii.label}{" "}
+            <input
+              type="text"
+              list="ascii-options"
+              className="ascii-input"
+              placeholder={S.ascii.placeholder}
+              aria-label={S.ascii.label}
+              value={typeof view.asciiSelection === "string" ? view.asciiSelection : (view.asciiSelection?.id ?? "")}
+              onChange={(e) => onSelectAscii(e.target.value)}
+            />
+          </label>
+          <datalist id="ascii-options">
+            {view.asciiOptions.map((o) => (
+              <option key={o} value={o} />
+            ))}
+          </datalist>
+          {view.asciiError && (
+            <p className="parse-error" role="alert">
+              <span className="badge badge-error">{S.ascii.notFound}</span> [{view.asciiError.code}]{" "}
+              {view.asciiError.message}
+            </p>
+          )}
+          {view.asciiView !== null ? (
+            <pre className="ascii-view" aria-label="ASCII view">
+              {view.asciiView}
+            </pre>
+          ) : (
+            !view.asciiError && <p className="dim">{S.ascii.none}</p>
+          )}
+        </>
+      ) : (
+        <p className="dim">{loaded ? S.right.emptySpice : S.timeline.empty}</p>
+      )}
       <h3 className="section-title">{S.right.spice}</h3>
       {view.spice !== null ? (
         <pre className="code" aria-label="Canonical SPICE">

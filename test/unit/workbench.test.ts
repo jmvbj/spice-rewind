@@ -1,6 +1,7 @@
-﻿import { readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  buildReport,
   buildReviewPack,
   computeView,
   INITIAL_WORKBENCH,
@@ -93,5 +94,29 @@ describe("workbench dual-mode diff counts", () => {
 
   it("has no counts without both files", () => {
     expect(computeView(INITIAL_WORKBENCH).diffCounts).toBeNull();
+  });
+});
+
+describe("workbench ASCII view", () => {
+  it("defaults to the first touched net (IO1) for A->B and feeds the pack and report", () => {
+    const v = computeView(loaded);
+    expect(v.asciiSelection).toEqual({ kind: "net", id: "IO1" });
+    expect(v.asciiError).toBeNull();
+    const pack = buildReviewPack(v);
+    expect(pack).toContain("[NET IO1]");
+    expect(pack).toContain("R13");
+    expect(buildReport(v, undefined, "t")).toContain("[NET IO1]");
+  });
+
+  it("explicit selection overrides the default; unknown ids give an inline NOT_FOUND", () => {
+    const comp = computeView(workbenchReducer(loaded, { type: "selectAscii", selection: { kind: "component", id: "U4" } }));
+    expect(comp.asciiView).toContain("[COMP U4]");
+    const bad = computeView(workbenchReducer(loaded, { type: "selectAscii", selection: "NOPE" }));
+    expect(bad.asciiView).toBeNull();
+    expect(bad.asciiError?.code).toBe("NOT_FOUND");
+  });
+
+  it("has no selection without a diff or error finding, and none without a new model", () => {
+    expect(computeView(INITIAL_WORKBENCH).asciiView).toBeNull();
   });
 });

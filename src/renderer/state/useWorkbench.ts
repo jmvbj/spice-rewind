@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useReducer } from "react";
+import type { AsciiSelection } from "../../core";
 import {
   computeView,
   INITIAL_WORKBENCH,
@@ -18,6 +19,7 @@ export interface Workbench {
   clear: (slot: SlotId) => void;
   setDiffMode: (mode: DiffMode) => void;
   setChangedNetsOnly: (value: boolean) => void;
+  selectAscii: (selection: AsciiSelection | null) => void;
   /** Load already-read texts (bundled samples): first = old, second = new. */
   loadTexts: (oldFile: SlotFile, newFile: SlotFile) => void;
 }
@@ -69,6 +71,11 @@ export function useWorkbench(): Workbench {
     [],
   );
 
+  const selectAscii = useCallback(
+    (selection: AsciiSelection | null) => dispatch({ type: "selectAscii", selection }),
+    [],
+  );
+
   const loadTexts = useCallback((oldFile: SlotFile, newFile: SlotFile) => {
     setReadErrors([]);
     dispatch({ type: "dropFiles", files: [oldFile, newFile] });
@@ -83,5 +90,6 @@ export function useWorkbench(): Workbench {
     loadTexts,
     setDiffMode,
     setChangedNetsOnly,
+    selectAscii,
   };
 }

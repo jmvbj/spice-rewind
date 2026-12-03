@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import type { SpiceRewindApi, ProcessPairResult, Snapshot } from "../../main/bridge";
-import type { DiffMode, SlotParse, WorkbenchView } from "./workbench";
+import type { AsciiSelection } from "../../core";
+import { computeAscii, type DiffMode, type SlotParse, type WorkbenchView } from "./workbench";
 import {
   INITIAL_TIMELINE,
   countChanges,
@@ -24,6 +25,7 @@ export interface DesktopWorkbench {
   dismissNotice: (id: number) => void;
   setDiffMode: (mode: DiffMode) => void;
   setChangedNetsOnly: (value: boolean) => void;
+  selectAscii: (selection: AsciiSelection | null) => void;
 }
 
 const EMPTY_VIEW = (diffMode: DiffMode): WorkbenchView => ({
@@ -36,6 +38,10 @@ const EMPTY_VIEW = (diffMode: DiffMode): WorkbenchView => ({
   findings: [],
   diffMode,
   changedNetsOnly: false,
+  asciiSelection: null,
+  asciiView: null,
+  asciiError: null,
+  asciiOptions: [],
 });
 
 function slot(s: Snapshot | null | undefined): SlotParse | null {
@@ -51,6 +57,7 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
   const [busy, setBusy] = useState(false);
   const [diffMode, setDiffMode] = useState<DiffMode>("designator");
   const [changedNetsOnly, setChangedNetsOnly] = useState(false);
+  const [asciiExplicit, setAsciiExplicit] = useState<{ seq: number | null; sel: AsciiSelection } | null>(null);
   const [pair, setPair] = useState<{
     result: ProcessPairResult;
     oldSnap: Snapshot | null;
@@ -186,18 +193,28 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
   const view = useMemo<WorkbenchView>(() => {
     if (!pair || newSeq === null) return EMPTY_VIEW(diffMode);
     const r = pair.result;
+    const newSlot = slot(pair.newSnap);
+    // An explicit selection belongs to the version it was made on.
+    const explicit = asciiExplicit && asciiExplicit.seq === newSeq ? asciiExplicit.sel : null;
     return {
       old: slot(pair.oldSnap),
-      new: slot(pair.newSnap),
+      new: newSlot,
       spice: r.spice,
       diff: r.diff,
       diffError: r.oldError,
-      diffCounts: null,
+      diffCounts: r.diffCounts,
       findings: r.findings,
       diffMode,
       changedNetsOnly: changedNetsOnly && r.diff !== null,
+      ...computeAscii(newSlot?.model ?? null, explicit, r.diff, r.findings),
     };
-  }, [pair, newSeq, diffMode, changedNetsOnly]);
+  }, [pair, newSeq, diffMode, changedNetsOnly, asciiExplicit]);
+
+  const selectAscii = useCallback(
+    (selection: AsciiSelection | null) =>
+      setAsciiExplicit(selection === null ? null : { seq: newSeq, sel: selection }),
+    [newSeq],
+  );
 
   const select = useCallback(
     (seq: number, as: "new" | "old") => dispatch({ type: as === "new" ? "selectNew" : "selectOld", seq }),
@@ -218,5 +235,6 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
     dismissNotice,
     setDiffMode,
     setChangedNetsOnly,
+    selectAscii,
   };
 }

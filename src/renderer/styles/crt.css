@@ -281,3 +281,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .vt-flash { animation: none; }
 }
+
+.ascii-view { margin: 0.25rem 0 0.75rem; white-space: pre; overflow-x: auto; color: var(--fg, inherit); }
+.ascii-input { background: transparent; color: inherit; border: 1px solid currentColor; font: inherit; padding: 0 0.4rem; }
+.line.clickable { cursor: pointer; }
+.line.clickable:hover, .line.clickable:focus { text-decoration: underline; }
+.net-link { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; margin-right: 0.5rem; padding: 0; }
+.net-link:disabled { cursor: default; text-decoration: none; }

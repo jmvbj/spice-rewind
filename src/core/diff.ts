@@ -1,4 +1,4 @@
-﻿// Connectivity-level diff of two NetlistModels. Pure: no Node/DOM imports.
+// Connectivity-level diff of two NetlistModels. Pure: no Node/DOM imports.
 
 import { naturalCompare, naturalSort } from './naturalSort';
 import { isAutoNet } from './rules';
@@ -36,6 +36,11 @@ export interface DiffReport {
   changed: ValueChange[];
   /** Display names of nets touched by the report, Natural_Sort ordered. */
   touchedNets: string[];
+}
+
+/** Number of reported differences in a DiffReport. */
+export function diffSize(r: DiffReport): number {
+  return r.added.length + r.removed.length + r.rewired.length + r.changed.length;
 }
 
 const NONE = '(none)';

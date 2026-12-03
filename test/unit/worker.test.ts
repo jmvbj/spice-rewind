@@ -51,3 +51,24 @@ describe('worker handleJob', () => {
     expect(handleJob(null as never).ok).toBe(false);
   });
 });
+
+describe('worker handleJob diff counts', () => {
+  it('returns both diff counts regardless of the active mode, serializable', () => {
+    const c = readFileSync('samples/versionC.net', 'utf8');
+    for (const diffMode of ['designator', 'topology'] as const) {
+      const r = handleJob({ id: 1, kind: 'process', oldText: b, newText: c, sourceName: 'c.net', diffMode });
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.value.diffCounts?.topology).toBe(0);
+      expect(r.value.diffCounts?.designator).toBeGreaterThan(0);
+      expect(() => structuredClone(r)).not.toThrow();
+    }
+    const none = handleJob({ id: 2, kind: 'process', newText: b, sourceName: 'b.net' });
+    expect(none.ok && none.value.diffCounts).toBe(null);
+  });
+
+  it('includes the ASCII view in the AI pack when a selection is given', () => {
+    const r = handleJob({ id: 3, kind: 'process', oldText: a, newText: b, sourceName: 'b.net', buildAiPack: true, asciiSelection: { kind: 'net', id: 'IO1' } });
+    expect(r.ok && r.value.aiPack).toContain('[NET IO1]');
+  });
+});

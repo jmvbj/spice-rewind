@@ -225,7 +225,7 @@ Environment notes (Windows PowerShell):
   - [ ]* 16.2 Write property test for ASCII output
     - **Property 10: ASCII view uses only printable ASCII**
     - **Validates: Requirements 19.6**
-  - [~] 16.3 Wire the ASCII view into the UI and outputs
+  - [-] 16.3 Wire the ASCII view into the UI and outputs
     - Add component and net selection to the right pane and pass the ASCII view into `buildAiPack` and the Review_Report in the web and desktop UIs.
     - _Requirements: 8.2, 18.4, 19.1_
   - [ ]* 16.4 Write BOM and encoding edge-case tests

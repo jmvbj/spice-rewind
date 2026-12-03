@@ -1,8 +1,8 @@
 // Worker-thread entry: runs the pure core off the main thread (Requirement 16.2).
 // `handleJob` is exported separately so it can be tested without spawning a thread.
 import { parentPort } from 'node:worker_threads';
-import { audit, buildAiPack, diffModels, generateSpice, parseNetlist } from '../core/index';
-import type { AuditFinding, DiffMode, DiffReport, EngineError, NetlistModel, Warning } from '../core/index';
+import { audit, buildAiPack, buildAsciiView, diffModels, diffSize, generateSpice, parseNetlist } from '../core/index';
+import type { AsciiSelection, AuditFinding, DiffMode, DiffReport, EngineError, NetlistModel, Warning } from '../core/index';
 import { DEFAULT_RULES, formatRulesText } from '../core/rules';
 
 export interface ProcessJob {
@@ -20,6 +20,8 @@ export interface ProcessJob {
   sourceName: string;
   diffMode?: DiffMode;
   changedNetsOnly?: boolean;
+  /** Optional ASCII view selection fed to the AI pack. */
+  asciiSelection?: AsciiSelection | null;
   /** Also build the AI review pack. */
   buildAiPack?: boolean;
 }
@@ -30,6 +32,8 @@ export interface ProcessResultValue {
   spice: string;
   warnings: Warning[];
   diff: DiffReport | null;
+  /** Change counts of both diff modes for the same pair (null without a comparable pair). */
+  diffCounts: { designator: number; topology: number } | null;
   /** Non-fatal problem with the old text or diff; the new revision is still usable. */
   oldError: EngineError | null;
   findings: AuditFinding[];
@@ -64,6 +68,7 @@ export function handleJob(job: WorkerJob): WorkerReply {
     const spice = generateSpice(model);
 
     let diff: DiffReport | null = null;
+    let diffCounts: { designator: number; topology: number } | null = null;
     let oldError: EngineError | null = null;
     let oldModel: NetlistModel | null = job.oldModel ?? null;
     if (!oldModel && typeof job.oldText === 'string' && job.oldText.length > 0) {
@@ -72,7 +77,10 @@ export function handleJob(job: WorkerJob): WorkerReply {
       else oldError = old.error;
     }
     if (oldModel) {
-      const d = diffModels(oldModel, model, job.diffMode ?? 'designator');
+      const dd = diffModels(oldModel, model, 'designator');
+      const dt = diffModels(oldModel, model, 'topology');
+      if (dd.ok && dt.ok) diffCounts = { designator: diffSize(dd.value), topology: diffSize(dt.value) };
+      const d = (job.diffMode ?? 'designator') === 'designator' ? dd : dt;
       if (d.ok) {
         diff = d.value;
         warnings.push(...d.warnings);
@@ -83,10 +91,12 @@ export function handleJob(job: WorkerJob): WorkerReply {
 
     const changed = job.changedNetsOnly && diff ? new Set(diff.touchedNets) : undefined;
     const findings = audit(model, DEFAULT_RULES, changed);
+    const ascii = job.asciiSelection ? buildAsciiView(model, job.asciiSelection) : null;
+    const asciiView = ascii && ascii.ok ? ascii.value : null;
     const aiPack = job.buildAiPack
-      ? buildAiPack({ rulesText: formatRulesText(DEFAULT_RULES), diff, findings, spice })
+      ? buildAiPack({ rulesText: formatRulesText(DEFAULT_RULES), diff, findings, spice, asciiView })
       : null;
-    return { id, ok: true, kind: 'process', value: { spice, warnings, diff, oldError, findings, aiPack } };
+    return { id, ok: true, kind: 'process', value: { spice, warnings, diff, diffCounts, oldError, findings, aiPack } };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error('[worker] job failed:', e);

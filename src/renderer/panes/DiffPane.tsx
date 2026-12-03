@@ -1,5 +1,5 @@
 import { STRINGS as S } from "../i18n/strings";
-import { isDiffEmpty, type ComponentRef, type DiffMode, type DiffReport } from "../../core";
+import { isDiffEmpty, type AsciiSelection, type ComponentRef, type DiffMode, type DiffReport } from "../../core";
 import type { WorkbenchView } from "../state/workbench";
 import { Pane } from "./Pane";
 
@@ -11,13 +11,13 @@ function describe(c: ComponentRef): string {
   return [c.designator, c.partType, c.footprint, c.value ?? ""].filter((s) => s !== "").join(" ");
 }
 
-function toLines(r: DiffReport): { kind: Kind; text: string }[] {
-  const out: { kind: Kind; text: string }[] = [];
-  for (const c of r.added) out.push({ kind: "added", text: `+ ${describe(c)}` });
-  for (const c of r.removed) out.push({ kind: "removed", text: `- ${describe(c)}` });
-  for (const w of r.rewired) out.push({ kind: "rewired", text: `~ ${w.text}` });
+function toLines(r: DiffReport): { kind: Kind; text: string; designator: string }[] {
+  const out: { kind: Kind; text: string; designator: string }[] = [];
+  for (const c of r.added) out.push({ kind: "added", text: `+ ${describe(c)}`, designator: c.designator });
+  for (const c of r.removed) out.push({ kind: "removed", text: `- ${describe(c)}`, designator: c.designator });
+  for (const w of r.rewired) out.push({ kind: "rewired", text: `~ ${w.text}`, designator: w.designator });
   for (const c of r.changed) {
-    out.push({ kind: "rewired", text: `~ ${c.designator} ${c.field}: ${c.from} -> ${c.to}` });
+    out.push({ kind: "rewired", text: `~ ${c.designator} ${c.field}: ${c.from} -> ${c.to}`, designator: c.designator });
   }
   return out;
 }
@@ -25,9 +25,12 @@ function toLines(r: DiffReport): { kind: Kind; text: string }[] {
 export function DiffPane({
   view,
   onModeChange,
+  onSelect,
 }: {
   view: WorkbenchView;
   onModeChange: (mode: DiffMode) => void;
+  /** Clicking a diff line or touched net selects it in the ASCII view. */
+  onSelect?: (selection: AsciiSelection) => void;
 }) {
   const { diff, diffError } = view;
   return (
@@ -80,13 +83,43 @@ export function DiffPane({
             <span className="line dim">{S.diff.noDifferences}</span>
           ) : (
             toLines(diff).map((l, i) => (
-              <span key={i} className={`line diff-${l.kind}`}>
+              <span
+                key={i}
+                className={`line diff-${l.kind}${onSelect ? " clickable" : ""}`}
+                role={onSelect ? "button" : undefined}
+                tabIndex={onSelect ? 0 : undefined}
+                title={onSelect ? S.ascii.clickHint : undefined}
+                onClick={onSelect ? () => onSelect({ kind: "component", id: l.designator }) : undefined}
+                onKeyDown={
+                  onSelect
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onSelect({ kind: "component", id: l.designator });
+                        }
+                      }
+                    : undefined
+                }
+              >
                 {l.text}
               </span>
             ))
           )}
           {diff.touchedNets.length > 0 && (
-            <span className="line dim"># nets touched: {diff.touchedNets.join(", ")}</span>
+            <span className="line dim">
+              # nets touched:{" "}
+              {diff.touchedNets.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className="net-link"
+                  disabled={!onSelect}
+                  onClick={() => onSelect?.({ kind: "net", id: n })}
+                >
+                  {n}
+                </button>
+              ))}
+            </span>
           )}
         </pre>
       )}

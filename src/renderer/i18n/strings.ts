@@ -80,6 +80,14 @@ export const STRINGS = {
     nets: "nets",
     components: "components",
   },
+  ascii: {
+    title: "ASCII VIEW",
+    label: "Component or net",
+    placeholder: "e.g. IO1 or U1",
+    clickHint: "Show in ASCII view",
+    none: "Select a component or net to see its connections.",
+    notFound: "NOT FOUND",
+  },
   severity: {
     error: "ERROR",
     warn: "WARN",
