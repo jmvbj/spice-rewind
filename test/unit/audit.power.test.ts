@@ -27,34 +27,6 @@ function model(components: Component[], nets: Record<string, string[]>): Netlist
 const find = (m: NetlistModel, id: string, rules = DEFAULT_RULES) =>
   audit(m, rules).filter((f) => f.ruleId === id);
 
-describe('missing I2C pull-up', () => {
-  it('flags SDA net without pull-up (error)', () => {
-    const m = model([comp('U1'), comp('U2')], { I2C_SDA: ['U1-1', 'U2-1'] });
-    const f = find(m, 'missing-i2c-pullup');
-    expect(f).toHaveLength(1);
-    expect(f[0]?.severity).toBe('error');
-    expect(f[0]?.nets).toEqual(['I2C_SDA']);
-  });
-  it('is silent when a 4.7k resistor goes to a power net', () => {
-    const m = model([comp('U1'), comp('R1', '4.7k')], {
-      i2c_scl: ['U1-1', 'R1-1'],
-      '+3.3V': ['R1-2', 'U1-2'],
-    });
-    expect(find(m, 'missing-i2c-pullup')).toHaveLength(0);
-  });
-  it('flags when the resistor is outside the Rule_Table range', () => {
-    const m = model([comp('U1'), comp('R1', '100k')], {
-      SCL: ['U1-1', 'R1-1'],
-      '+3.3V': ['R1-2', 'U1-2'],
-    });
-    expect(find(m, 'missing-i2c-pullup')).toHaveLength(1);
-  });
-  it('ignores nets without SDA/SCL in the name', () => {
-    const m = model([comp('U1'), comp('U2')], { IO1: ['U1-1', 'U2-1'] });
-    expect(find(m, 'missing-i2c-pullup')).toHaveLength(0);
-  });
-});
-
 describe('decoupling count and minimum', () => {
   it('counts caps between power and ground (info), no warn', () => {
     const m = model([comp('C1', '100n'), comp('C2', '100n'), comp('U1')], {

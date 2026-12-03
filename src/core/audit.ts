@@ -1,8 +1,14 @@
 // Audit engine. Pure: no Node/DOM imports.
+// The audit reads ONLY what the canonical SPICE text contains (designators, values, footprints, net names and
+// connectivity). udit therefore always works on the SPICE view of a model, so a netlist file and its SPICE text
+// give identical findings; pin names, original pin numbers and other netlist-only details never reach a rule.
+//
 // Task 6.1: connectivity and value rules. Task 6.2 appends power/bus rules to
 // RULES; task 6.3 replaces `finalize` with changed-nets filtering and sorting.
 
+import { generateSpice, spiceNodeName } from './generateSpice';
 import { naturalCompare } from './naturalSort';
+import { parseSpice } from './parseSpice';
 import type { Component, NetlistModel } from './types';
 import { isGroundNet, isPowerNet } from './rules';
 import type { RuleTable } from './rules';
@@ -122,6 +128,21 @@ function buildContext(model: NetlistModel, rules: RuleTable): AuditContext {
       }
       return { name: n.name, pins };
     });
+  // SPICE marks an unconnected pin as the node NC_<designator>_<pin>. The reader recognizes that only when the
+  // pin number equals the pin's position in the line, so other NC nodes arrive as one-pin nets named NC_...;
+  // gather all of them in the unconnected net (named '').
+  const unconnectedPins: { designator: string; pinId: string }[] = [];
+  for (let i = nets.length - 1; i >= 0; i--) {
+    const n = nets[i];
+    if (n && (n.name === '' || (n.pins.length === 1 && n.name.startsWith('NC_')))) {
+      unconnectedPins.push(...n.pins);
+      nets.splice(i, 1);
+    }
+  }
+  if (unconnectedPins.length > 0) {
+    nets.push({ name: '', pins: unconnectedPins });
+    nets.sort((a, b) => naturalCompare(a.name, b.name));
+  }
   const pinIdsByComponent = new Map<string, Set<string>>();
   for (const n of nets) {
     for (const p of n.pins) {
@@ -135,7 +156,8 @@ function buildContext(model: NetlistModel, rules: RuleTable): AuditContext {
   }
   const resistorOhms = new Map<string, number | null>();
   for (const c of components) {
-    if (isResistor(c)) resistorOhms.set(c.designator, parseResistance(c.value));
+    // SPICE fields are single tokens: "4.7 k" is printed as "4.7_k".
+    if (isResistor(c)) resistorOhms.set(c.designator, parseResistance(c.value?.replace(/_/g, ' ')));
   }
   return { model, rules, components, nets, pinIdsByComponent, resistorOhms };
 }
@@ -144,21 +166,41 @@ function buildContext(model: NetlistModel, rules: RuleTable): AuditContext {
 // Rules (6.1)
 // ---------------------------------------------------------------------------
 
-/** 7.1: pin on no net, or on a net containing only that pin. */
+/**
+ * 7.1: pin connected to nothing (an NC pin in the SPICE text), or alone on a named net, or a component with no
+ * pins on any net.
+ */
 const floatingPins: AuditRule = (ctx) => {
   const out: AuditFinding[] = [];
   for (const n of ctx.nets) {
+    if (n.name === '') {
+      // Unconnected pins; one finding per component, without original pin numbers.
+      const counts = new Map<string, number>();
+      for (const p of n.pins) counts.set(p.designator, (counts.get(p.designator) ?? 0) + 1);
+      for (const [designator, count] of counts) {
+        out.push({
+          ruleId: 'floating-pin',
+          severity: 'warn',
+          message: `${designator} has ${count} unconnected pin(s)`,
+          designators: [designator],
+          nets: [],
+          key: 'unconnectedPins',
+          args: { designator, count },
+        });
+      }
+      continue;
+    }
     if (n.pins.length !== 1) continue;
     const p = n.pins[0];
     if (!p) continue;
     out.push({
       ruleId: 'floating-pin',
       severity: 'warn',
-      message: `${p.designator} pin ${p.pinId} is floating (net ${n.name} has no other pin)`,
+      message: `${p.designator} has a pin on net ${n.name} that connects to nothing else`,
       designators: [p.designator],
       nets: [n.name],
       key: 'floatingNet',
-      args: { designator: p.designator, pin: p.pinId, net: n.name },
+      args: { designator: p.designator, net: n.name },
     });
   }
   for (const c of ctx.components) {
@@ -176,11 +218,16 @@ const floatingPins: AuditRule = (ctx) => {
   return out;
 };
 
-/** 7.2: two-pin R/C/L with a pin on a net that has no other pin. */
+/** 7.2: two-pin R/C/L with a pin connected to nothing or alone on a named net. */
 const singleEndedPassives: AuditRule = (ctx) => {
   const out: AuditFinding[] = [];
   const lonelyByComp = new Map<string, string[]>();
+  const unconnected = new Set<string>();
   for (const n of ctx.nets) {
+    if (n.name === '') {
+      for (const p of n.pins) unconnected.add(p.designator);
+      continue;
+    }
     if (n.pins.length !== 1) continue;
     const p = n.pins[0];
     if (!p) continue;
@@ -190,21 +237,20 @@ const singleEndedPassives: AuditRule = (ctx) => {
   }
   for (const c of ctx.components) {
     if (!isTwoPinPassive(c)) continue;
-    const lonely = lonelyByComp.get(c.designator);
-    if (!lonely || lonely.length === 0) continue;
+    const lonely = lonelyByComp.get(c.designator) ?? [];
+    if (lonely.length === 0 && !unconnected.has(c.designator)) continue;
     out.push({
       ruleId: 'single-ended-passive',
       severity: 'warn',
-      message: `${c.designator} is single-ended: one pin is on a net with no other pin (${lonely.join(', ')})`,
+      message: `${c.designator} is single-ended: one pin connects to nothing else`,
       designators: [c.designator],
       nets: lonely,
       key: 'singleEnded',
-      args: { designator: c.designator, nets: lonely.join(', ') },
+      args: { designator: c.designator },
     });
   }
   return out;
 };
-
 /** 7.9: resistor value is not a number with optional suffix. */
 const unparseableValues: AuditRule = (ctx) => {
   const out: AuditFinding[] = [];
@@ -287,40 +333,6 @@ function otherNet(pinNets: Map<string, Map<string, string>>, designator: string,
   for (const [id, net] of m) if (id !== pinId) return net;
   return null;
 }
-
-const I2C_RE = /SDA|SCL/i;
-
-/** 7.3: I2C net (SDA/SCL in net name or pin name) without a pull-up resistor to a Power_Net. */
-const missingI2cPullup: AuditRule = (ctx) => {
-  const out: AuditFinding[] = [];
-  const pinNets = pinNetMap(ctx);
-  for (const n of ctx.nets) {
-    // I2C net: net name contains SDA/SCL, or any pin's part pin name does (e.g. QMC5883L-SCL).
-    if (!I2C_RE.test(n.name) && !n.pins.some((p) => I2C_RE.test(p.partPinName ?? ''))) continue;
-    let found = false;
-    for (const p of n.pins) {
-      if (!/^R\d/i.test(p.designator)) continue;
-      const other = otherNet(pinNets, p.designator, p.pinId);
-      if (other === null || !isPowerNet(other, ctx.rules.powerNetPatterns)) continue;
-      const ohms = ctx.resistorOhms.get(p.designator);
-      // Unparseable values are accepted: value-dependent checks are skipped (7.9).
-      if (typeof ohms === 'number' && (ohms < ctx.rules.pullupMinOhms || ohms > ctx.rules.pullupMaxOhms)) continue;
-      found = true;
-      break;
-    }
-    if (found) continue;
-    out.push({
-      ruleId: 'missing-i2c-pullup',
-      severity: 'error',
-      message: `Net ${n.name} has no pull-up resistor (${ctx.rules.pullupMinOhms}-${ctx.rules.pullupMaxOhms} ohm) to a power net: pull-up is missing`,
-      designators: [],
-      nets: [n.name],
-      key: 'i2cPullup',
-      args: { net: n.name, min: ctx.rules.pullupMinOhms, max: ctx.rules.pullupMaxOhms },
-    });
-  }
-  return out;
-};
 
 /** Capacitors with one pin on `power` and the other on a Ground_Net, sorted. */
 function decouplingCaps(ctx: AuditContext, pinNets: Map<string, Map<string, string>>, power: string): string[] {
@@ -485,7 +497,6 @@ const RULES: AuditRule[] = [
   singleEndedPassives,
   unparseableValues,
   bomMismatch,
-  missingI2cPullup,
   decouplingCount,
   decouplingMinimum,
   powerGroundShort,
@@ -533,14 +544,43 @@ export function formatAuditFindings(findings: readonly AuditFinding[] | null | u
     .join('\n');
 }
 
+/** The model as the canonical SPICE text describes it (null when it cannot be produced). */
+function spiceView(model: NetlistModel): NetlistModel | null {
+  const parsed = parseSpice(generateSpice(model));
+  return parsed.ok ? parsed.value : null;
+}
+
+/**
+ * `changedNets` holds net names of the original netlist; findings use SPICE net names (ground is GND, auto-named
+ * nets are AUTO_<hash>). Adds the SPICE name of every changed net so the filter still matches.
+ */
+function withSpiceNames(model: NetlistModel, changedNets: Set<string>): Set<string> {
+  const out = new Set(changedNets);
+  const merged = new Map<string, Map<string, { designator: string; pinId: string }>>();
+  for (const net of model.nets ?? []) {
+    const name = (net?.name ?? '').trim();
+    const pins = merged.get(name) ?? new Map<string, { designator: string; pinId: string }>();
+    for (const p of net?.pins ?? []) pins.set(`${p.designator}\u0000${p.pinId}`, { designator: p.designator, pinId: p.pinId });
+    merged.set(name, pins);
+  }
+  for (const [name, pins] of merged) {
+    if (!changedNets.has(name)) continue;
+    const node = spiceNodeName(name, [...pins.values()]);
+    if (node !== '') out.add(node === '0' ? 'GND' : node);
+  }
+  return out;
+}
+
 export function audit(
   model: NetlistModel,
   rules: RuleTable,
   changedNets?: Set<string>,
 ): AuditFinding[] {
   if (!model) return [];
-  const ctx = buildContext(model, rules);
+  const view = spiceView(model);
+  if (!view) return [];
+  const ctx = buildContext(view, rules);
   const findings: AuditFinding[] = [];
   for (const rule of RULES) findings.push(...rule(ctx));
-  return finalize(findings, changedNets);
+  return finalize(findings, changedNets ? withSpiceNames(model, changedNets) : undefined);
 }

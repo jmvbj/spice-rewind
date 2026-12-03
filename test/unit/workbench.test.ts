@@ -35,20 +35,18 @@ describe("workbench diff mode and changed-nets filter", () => {
     expect(buildReviewPack(v)).toContain("=== DIFF REPORT (mode: topology) ===");
   });
 
-  it("changed-nets-only keeps IO1 pull-up error and drops IO2 floating warning", () => {
+  it("changed-nets-only keeps findings on touched nets and drops the IO2 floating warning", () => {
     const all = computeView(loaded).findings;
     expect(all.some((f) => f.ruleId === "floating-pin" && f.nets.includes("IO2"))).toBe(true);
 
     const v = computeView(workbenchReducer(loaded, { type: "setChangedNetsOnly", value: true }));
     expect(v.changedNetsOnly).toBe(true);
-    expect(
-      v.findings.some(
-        (f) => f.ruleId === "missing-i2c-pullup" && f.severity === "error" && f.nets.includes("IO1"),
-      ),
-    ).toBe(true);
+    // Removing R13 touches +3.3V and IO1: the decoupling note on +3.3V stays, the unrelated IO2 warning goes.
+    expect(v.findings.some((f) => f.ruleId === "decoupling-count" && f.nets.includes("+3.3V"))).toBe(true);
     expect(v.findings.some((f) => f.nets.includes("IO2"))).toBe(false);
+    expect(v.findings.length).toBeLessThan(all.length);
     expect(buildReviewPack(v)).toContain("=== AUDIT FINDINGS (changed nets only) ===");
-    expect(summarizeFindings(v.findings).error).toBeGreaterThanOrEqual(1);
+    expect(summarizeFindings(v.findings).error).toBe(0);
   });
 
   it("filter has no effect without a diff", () => {

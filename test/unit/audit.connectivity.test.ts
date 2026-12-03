@@ -67,7 +67,10 @@ describe('audit connectivity rules', () => {
     const floating = f.find((x) => x.ruleId === 'floating-pin');
     expect(floating?.severity).toBe('warn');
     expect(floating?.designators).toEqual(['R1']);
-    expect(floating?.message).toContain('pin 2');
+    // The audit reads the SPICE text, which has no original pin numbers: the net is named instead.
+    expect(floating?.nets).toEqual(['LONE']);
+    expect(floating?.message).toContain('LONE');
+    expect(floating?.message).not.toMatch(/pin\s*\d/i);
     const se = f.find((x) => x.ruleId === 'single-ended-passive');
     expect(se?.severity).toBe('warn');
     expect(se?.designators).toEqual(['R1']);

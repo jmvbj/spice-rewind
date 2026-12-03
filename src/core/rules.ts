@@ -3,15 +3,11 @@
 export interface RuleTable {
   /** Glob-ish patterns; `*` matches any run of characters. Case-insensitive. */
   powerNetPatterns: string[];
-  pullupMinOhms: number;
-  pullupMaxOhms: number;
   minDecoupling: number;
 }
 
 export const DEFAULT_RULES: RuleTable = {
   powerNetPatterns: ['+3.3V', '+5V', 'VBUS', 'BAT', 'VCC', 'VDD', 'LDO*', 'DVDD'],
-  pullupMinOhms: 1_000,
-  pullupMaxOhms: 10_000,
   minDecoupling: 1,
 };
 
@@ -21,9 +17,9 @@ export function formatRulesText(rules: RuleTable = DEFAULT_RULES): string {
   return [
     `Power nets: ${r.powerNetPatterns.length > 0 ? r.powerNetPatterns.join(', ') : '(none)'} (* is a wildcard)`,
     'Ground nets: GND, AGND, PGND, DGND, 0',
-    `I2C pull-up range: ${r.pullupMinOhms}..${r.pullupMaxOhms} ohm; every I2C net (SDA/SCL) needs a resistor to a power net`,
     `Minimum decoupling capacitors per power net: ${r.minDecoupling}`,
-    'Checks: floating pins, single-ended passives, missing I2C pull-up, decoupling count, power-ground short, resistor dividers, BOM footprint mismatch, unparseable values',
+    'The audit reads only what the canonical SPICE text contains: designators, values, footprints and net connectivity.',
+    'Checks: floating pins, single-ended passives, decoupling count, power-ground short, resistor dividers, BOM footprint mismatch, unparseable values',
   ].join('\n');
 }
 

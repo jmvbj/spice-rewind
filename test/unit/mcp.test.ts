@@ -61,20 +61,20 @@ describe('MCP server tools', () => {
     expect(topo.isError).toBe(false);
   });
 
-  it('run_audit reports the IO1 missing I2C pull-up error', async () => {
+  it('run_audit reports the floating pin on IO2 and the changed-nets filter works', async () => {
     const r = await call(client, 'run_audit');
     expect(r.isError).toBe(false);
-    expect(r.text).toMatch(/\[error\] .*i2c.*pullup/i);
-    expect(r.text).toContain('IO1');
+    expect(r.text).toMatch(/\[warn\] floating-pin/);
+    expect(r.text).toContain('IO2');
     const changed = await call(client, 'run_audit', { changedNetsOnly: true });
     expect(changed.isError).toBe(false);
+    expect(changed.text).not.toContain('IO2');
   });
-
   it('run_audit and get_latest_spice work on a file without a store', async () => {
     const file = join(SAMPLES, 'versionB.net');
     const a = await call(client, 'run_audit', { folder: empty, file });
     expect(a.isError).toBe(false);
-    expect(a.text).toContain('IO1');
+    expect(a.text).toContain('IO2');
     const s = await call(client, 'get_latest_spice', { folder: empty, file });
     expect(s.text.startsWith('* source:')).toBe(true);
   });

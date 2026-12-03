@@ -51,12 +51,13 @@ describe('finalize: sorting', () => {
   });
 
   it('audit output is sorted with errors first', () => {
+    // A 0 ohm resistor from power to ground gives the error; the lone U1 pin a warning; the rails infos.
     const m = model(
-      [{ d: 'R1', value: '4.7k' }, { d: 'C1', value: '1u' }],
+      [{ d: 'R1', value: '0' }, { d: 'C1', value: '1u' }, { d: 'U1' }],
       [
-        { name: 'SDA', pins: [pin('U1', '1')] },
-        { name: '+3.3V', pins: [pin('C1', '1')] },
-        { name: 'GND', pins: [pin('C1', '2')] },
+        { name: 'LONE', pins: [pin('U1', '1')] },
+        { name: '+3.3V', pins: [pin('C1', '1'), pin('R1', '1')] },
+        { name: 'GND', pins: [pin('C1', '2'), pin('R1', '2')] },
       ],
     );
     const out = audit(m, DEFAULT_RULES);
@@ -68,8 +69,9 @@ describe('finalize: sorting', () => {
 });
 
 describe('finalize: changedNets filter', () => {
+  // U1 is a real component, so both lone pins survive in the SPICE view the audit reads.
   const m = model(
-    [{ d: 'R1', value: '4.7k' }],
+    [{ d: 'R1', value: '4.7k' }, { d: 'U1' }],
     [
       { name: 'SDA', pins: [pin('U1', '1')] },
       { name: 'SCL', pins: [pin('U1', '2')] },
@@ -88,43 +90,6 @@ describe('finalize: changedNets filter', () => {
   it('empty set yields nothing; no set yields everything', () => {
     expect(audit(m, DEFAULT_RULES, new Set())).toEqual([]);
     expect(audit(m, DEFAULT_RULES).length).toBeGreaterThan(0);
-  });
-});
-
-describe('missing-i2c-pullup: pin-name detection', () => {
-  const pullup = (r: string) =>
-    model(
-      [{ d: 'R1', value: r }],
-      [
-        { name: 'IO1', pins: [pin('U4', '1', 'QMC5883L-SCL'), pin('R1', '1')] },
-        { name: '+3.3V', pins: [pin('R1', '2')] },
-      ],
-    );
-
-  it('hit: net named IO1 with an SCL pin and no pull-up is an error', () => {
-    const m = model([], [{ name: 'IO1', pins: [pin('U4', '1', 'QMC5883L-SCL'), pin('U2', '3', 'GPIO1')] }]);
-    const out = audit(m, DEFAULT_RULES).filter((x) => x.ruleId === 'missing-i2c-pullup');
-    expect(out).toHaveLength(1);
-    expect(out[0]?.nets).toEqual(['IO1']);
-    expect(out[0]?.severity).toBe('error');
-  });
-
-  it('hit: SDA part pin name, case-insensitive', () => {
-    const m = model([], [{ name: 'IO0', pins: [pin('U1', '14', 'QMI8658A_C3021082-sda')] }]);
-    expect(audit(m, DEFAULT_RULES).some((x) => x.ruleId === 'missing-i2c-pullup')).toBe(true);
-  });
-
-  it('miss: pull-up to a power net in range satisfies the rule', () => {
-    expect(audit(pullup('4.7k'), DEFAULT_RULES).some((x) => x.ruleId === 'missing-i2c-pullup')).toBe(false);
-  });
-
-  it('hit: pull-up out of the Rule_Table range does not satisfy the rule', () => {
-    expect(audit(pullup('100k'), DEFAULT_RULES).some((x) => x.ruleId === 'missing-i2c-pullup')).toBe(true);
-  });
-
-  it('miss: net with no SDA/SCL in name or pin names is not an I2C net', () => {
-    const m = model([], [{ name: 'IO5', pins: [pin('U2', '3', 'RP2354A-GPIO5'), pin('U4', '2', 'FOO')] }]);
-    expect(audit(m, DEFAULT_RULES).some((x) => x.ruleId === 'missing-i2c-pullup')).toBe(false);
   });
 });
 

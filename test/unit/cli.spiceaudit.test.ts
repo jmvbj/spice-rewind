@@ -7,11 +7,18 @@ const run = (tool: string, args: string[], input?: string) =>
   spawnSync(process.execPath, [`dist/cli/${tool}.js`, ...args], { encoding: 'utf8', input });
 
 describe('spiceaudit CLI', () => {
-  it('exits 2 and reports the missing I2C pull-up for versionB', () => {
-    const r = run('spiceaudit', ['samples/versionB.net']);
+  it('exits 2 when a finding has error severity (0 ohm resistor from power to ground)', () => {
+    const spice = ['* source: t', '* format: protel', '* components: 1', '* nets: 2', 'R1 +3.3V 0 0 R0603', ''].join('\n');
+    const r = run('spiceaudit', [], spice);
     expect(r.status).toBe(2);
-    expect(r.stdout).toContain('IO1');
-    expect(r.stdout).toMatch(/\[error\].*pull-?up/i);
+    expect(r.stdout).toMatch(/\[error\] power-ground-short/);
+  });
+
+  it('reports warnings for versionB without failing', () => {
+    const r = run('spiceaudit', ['samples/versionB.net']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/\[warn\] floating-pin/);
+    expect(r.stdout).toContain('IO2');
   });
 
   it('exits 0 for versionA', () => {
@@ -29,7 +36,18 @@ describe('spiceaudit CLI', () => {
 
   it('accepts raw netlist on stdin', () => {
     const r = run('spiceaudit', [], readFileSync('samples/versionB.net', 'utf8'));
-    expect(r.status).toBe(2);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('floating-pin');
+  });
+
+  it('gives identical findings for a netlist and for its Canonical_SPICE text (no pipeline blind spot)', () => {
+    for (const f of ['versionA.net', 'versionB.net', 'versionC.net']) {
+      const direct = run('spiceaudit', [`samples/${f}`]);
+      const spice = run('eda2spice', [`samples/${f}`]);
+      const piped = run('spiceaudit', [], spice.stdout);
+      expect(piped.status, f).toBe(direct.status);
+      expect(piped.stdout, f).toBe(direct.stdout);
+    }
   });
 
   it('exits 1 with stderr on empty or missing input', () => {

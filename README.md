@@ -22,9 +22,8 @@ Built for Kiroween 2026, Resurrection category.
 
   | Rule | Condition | Severity |
   |---|---|---|
-  | Floating pin | Pin on no net, or on a net containing only that pin | warn |
-  | Single-ended passive | Two-pin R/C/L with one pin on a net with no other pin | warn |
-  | Missing I2C pull-up | I2C net (name contains `SDA`/`SCL`, or a pin name does) with no resistor to a power net | error |
+  | Floating pin | Pin connected to nothing, pin alone on a named net, or component with no connected pin | warn |
+  | Single-ended passive | Two-pin R/C/L with one pin connected to nothing else | warn |
   | Decoupling count | Per power net, capacitors between it and ground | info |
   | Decoupling minimum | Count below `minDecoupling` (default 1) | warn |
   | Power-ground short | Power net tied to ground directly or through a 0 ohm resistor | error |
@@ -32,7 +31,7 @@ Built for Kiroween 2026, Resurrection category.
   | BOM mismatch | Same value, different footprints | info |
   | Unparseable value | Resistor value is not a number with optional suffix | info |
 
-  Defaults: power nets `+3.3V`, `+5V`, `VBUS`, `BAT`, `VCC`, `VDD`, `LDO*`, `DVDD`; I2C pull-up range 1k to 10k ohm.
+  Defaults: power nets `+3.3V`, `+5V`, `VBUS`, `BAT`, `VCC`, `VDD`, `LDO*`, `DVDD`. The audit reads only what the canonical SPICE text contains, so a netlist and its SPICE give the same findings.
 - **ASCII connection view.** Depth-2 text tree around a component or net; diff lines are clickable.
 - **AI review pack.** One text bundle: rules, diff, findings, canonical SPICE and ASCII view, with review instructions.
 - **Markdown report** of the diff and audit.
@@ -147,7 +146,7 @@ The repo's own `.kiro/settings/mcp.json` contains the author's machine paths; re
 
 ## Known limitations
 
-1. Piping `eda2spice | spiceaudit` can miss the I2C pull-up check. Canonical SPICE does not carry part pin names (for example `QMC5883L-SCL`), so only net names can identify I2C nets. Run `spiceaudit` on the raw netlist for the full checks.
+1. The audit is limited to what the canonical SPICE text contains (designators, values, footprints, net names, connectivity). Checks that need pin names, such as I2C pull-ups, are not offered. In return `spiceaudit file.net`, `eda2spice file.net | spiceaudit` and the desktop app always give identical findings.
 2. Parsing Canonical SPICE back into a model is lossy: pin ids become ordinals and unconnected pins get placeholder `__PAD_n` nets.
 3. Topology matching uses part + value + footprint + net signatures. It is not full graph isomorphism.
 4. The desktop build is Windows-only and the exe is unsigned.

@@ -46,15 +46,14 @@ describe('audit finding localization', () => {
     for (const f of findings) expect(findingText(f, en), f.key).toBe(f.message);
   });
 
-  it('renders the missing I2C pull-up in Chinese', () => {
-    const f = findings.find((x) => x.ruleId === 'missing-i2c-pullup') as AuditFinding;
+  it('renders a floating pin in Chinese', () => {
+    const f = findings.find((x) => x.key === 'floatingNet') as AuditFinding;
     expect(f).toBeDefined();
     const text = findingText(f, ZH.findings as Record<string, string>);
-    expect(text).toContain('IO1');
-    expect(text).toContain('上拉');
-    expect(text).not.toMatch(/pull-up/);
+    expect(text).toContain('IO2');
+    expect(text).toContain('没有连接');
+    expect(text).not.toMatch(/connects to nothing/);
   });
-
   it('falls back to the English message for unknown keys or missing args', () => {
     const base: AuditFinding = { ruleId: 'x', severity: 'info', message: 'plain', designators: [], nets: [] };
     expect(findingText(base, {})).toBe('plain');

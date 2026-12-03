@@ -7,13 +7,17 @@ fileMatchPattern: ['src/core/audit.ts', 'src/core/rules.ts', '**/*.net']
 
 Implemented in `src/core/audit.ts`; parameters live in `src/core/rules.ts` (`DEFAULT_RULES`). Findings are sorted by severity (error, warn, info), then rule id. `audit(model, rules, changedNets?)` keeps only findings touching a net in `changedNets` when supplied.
 
+## Principle: the audit reads only the canonical SPICE text
+
+`audit` always works on the SPICE view of a model (`parseSpice(generateSpice(model))`). Only what the SPICE text contains can influence a finding: designators, values, footprints, net names and connectivity. Pin names, original pin numbers and other netlist-only details never reach a rule, so `spiceaudit file.net`, `eda2spice file.net | spiceaudit` and the desktop app give identical findings (tests: `test/unit/audit.spice.test.ts`, Property 11). A check that needs information the SPICE text does not carry (for example whether a net is an I2C bus, which needs pin names) is not offered.
+
+In the SPICE view ground nets are `GND`, auto-named nets with two or more pins are `AUTO_<hash>`, and one-pin auto nets are unconnected pins.
+
 ## Default Rule_Table
 
 ```typescript
 export const DEFAULT_RULES: RuleTable = {
   powerNetPatterns: ['+3.3V', '+5V', 'VBUS', 'BAT', 'VCC', 'VDD', 'LDO*', 'DVDD'],
-  pullupMinOhms: 1_000,
-  pullupMaxOhms: 10_000,
   minDecoupling: 1,
 };
 ```
@@ -28,9 +32,8 @@ export const DEFAULT_RULES: RuleTable = {
 
 | Rule | Condition | Severity |
 |---|---|---|
-| Floating pin | Pin belongs to no net, or to a net containing only that pin | warn |
-| Single-ended passive | Two-pin R/C/L has one pin on a net with no other pin | warn |
-| Missing I2C pull-up | Net is an I2C net (net name contains `SDA` or `SCL`, case-insensitive, or any pin on it has a part pin name containing `SDA` or `SCL`, e.g. `QMC5883L-SCL`) and no resistor on it has its other pin on a Power_Net | error |
+| Floating pin | A pin connected to nothing (NC), a pin alone on a named net, or a component with no pins on any net; no pin numbers are reported | warn |
+| Single-ended passive | Two-pin R/C/L has one pin connected to nothing else | warn |
 | Decoupling count | Per Power_Net, count capacitors between it and a Ground_Net | info |
 | Decoupling minimum | Count is below `minDecoupling` | warn |
 | Power-ground short | Power_Net tied to Ground_Net directly or through a 0 ohm resistor | error |
@@ -39,5 +42,5 @@ export const DEFAULT_RULES: RuleTable = {
 | Unparseable value | Resistor value is not a number with optional suffix; skip value-dependent rules for it and name the component | info |
 
 - Resistor values: number with optional suffix `k`, `M`, `R`, `u`, `n`, `p` (e.g. `4.7k`, `0.1UF` for capacitors).
-- Pull-up resistance range is `pullupMinOhms`..`pullupMaxOhms`; all thresholds come from the Rule_Table, never hard-coded.
+- All thresholds come from the Rule_Table, never hard-coded.
 - An empty model yields an empty findings list, not an error.

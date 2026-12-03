@@ -39,6 +39,18 @@ function autoNetName(pins: PinRef[]): string {
   return `AUTO_${fnv1a(keys.join('\u0001'))}`;
 }
 
+/**
+ * The SPICE node name of a net: '0' for ground, '' for an unconnected net (printed as NC_<des>_<pin>),
+ * `AUTO_<hash>` for an auto-named net with two or more pins, else the whitespace-free net name.
+ * `pins` are the distinct pins of the net.
+ */
+export function spiceNodeName(name: string, pins: readonly PinRef[]): string {
+  if (name === '') return '';
+  if (isGroundNet(name)) return '0';
+  if (isAutoNet(name)) return pins.length < 2 ? '' : autoNetName([...pins]);
+  return token(name);
+}
+
 export function generateSpice(model: NetlistModel): string {
   const components = model?.components ?? [];
   const nets = model?.nets ?? [];
@@ -62,16 +74,7 @@ export function generateSpice(model: NetlistModel): string {
     for (const p of pins) unique.set(pinKey(p.designator, p.pinId), p);
     const uniquePins = [...unique.values()];
 
-    let node: string;
-    if (name === '') {
-      node = ''; // unconnected marker
-    } else if (isGroundNet(name)) {
-      node = '0';
-    } else if (isAutoNet(name)) {
-      node = uniquePins.length < 2 ? '' : autoNetName(uniquePins);
-    } else {
-      node = token(name);
-    }
+    const node = spiceNodeName(name, uniquePins);
 
     for (const [key] of unique) {
       const prev = pinNode.get(key);
