@@ -136,25 +136,25 @@ Environment notes (Windows PowerShell):
     - In `src/core/aiPack.ts` implement `buildAiPack` joining, in order, review rules text, diff report, audit findings, canonical SPICE and ASCII view. When no diff exists, replace the diff section with a line stating no earlier version exists. The ASCII view input is an optional string (empty placeholder until task 16). Add a unit test in `test/unit/aiPack.test.ts`.
     - _Requirements: 8.2, 8.5_
 
-- [ ] 8. CLI tools
-  - [-] 8.1 Implement `eda2spice`
+- [x] 8. CLI tools
+  - [x] 8.1 Implement `eda2spice`
     - In `src/cli/eda2spice.ts` read a file argument or stdin, write only Canonical_SPICE to stdout, errors to stderr with a non-zero exit code. Add `bin` entries in `package.json` and a shared `src/cli/io.ts` helper.
     - _Requirements: 10.1, 10.5, 10.7_
-  - [~] 8.2 Implement `spicediff`
+  - [x] 8.2 Implement `spicediff`
     - In `src/cli/spicediff.ts` accept two file arguments and `--mode topology` (default designator), write the Diff_Report to stdout.
     - _Requirements: 10.2, 10.3, 10.5, 10.7_
-  - [~] 8.3 Implement `spiceaudit`
+  - [x] 8.3 Implement `spiceaudit`
     - In `src/cli/spiceaudit.ts` accept a netlist or Canonical_SPICE on stdin or as a file argument, write findings to stdout and exit with code 2 when any error-severity finding exists.
     - _Requirements: 10.4, 10.5, 10.6, 10.7_
   - [ ]* 8.4 Write CLI tests
     - In `test/unit/cli.test.ts` run each tool against `samples/` and verify stdout content, stderr and exit codes, and a pipe `eda2spice | spiceaudit`.
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7_
 
-- [~] 9. Checkpoint - Core engine and CLI demoable
+- [-] 9. Checkpoint - Core engine and CLI demoable
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 10. Performance test
-  - [~] 10.1 Add the 4500-line performance test
+- [x] 10. Performance test
+  - [x] 10.1 Add the 4500-line performance test
     - In `test/perf/perf.test.ts` generate a Protel netlist of about 4500 lines (for example by repeating blocks from the sample with renamed designators), run parse, generate, diff and audit, and assert the combined time is under 1000 ms.
     - _Requirements: 16.1, 17.7_
 

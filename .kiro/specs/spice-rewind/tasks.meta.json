@@ -334,6 +334,11 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796269360217
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796269694943
       }
     ],
     "8.2 Implement `spicediff`": [
@@ -341,6 +346,16 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263463642
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796269695941
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796269790876
       }
     ],
     "8.3 Implement `spiceaudit`": [
@@ -348,6 +363,16 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263463699
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796269696933
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796269791863
       }
     ],
     "9. Checkpoint - Core engine and CLI demoable": [
@@ -355,6 +380,11 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263463755
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796269797149
       }
     ],
     "10.1 Add the 4500-line performance test": [
@@ -362,6 +392,16 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263463802
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796269697215
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796269792467
       }
     ],
     "11.1 Build the three-pane shell and CRT styling": [
@@ -586,6 +626,20 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796269352905
+      }
+    ],
+    "8. CLI tools": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796269791927
+      }
+    ],
+    "10. Performance test": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796269792520
       }
     ]
   }
