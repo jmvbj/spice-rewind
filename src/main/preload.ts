@@ -13,6 +13,8 @@ const api: SpiceRewindApi = {
   listVersions: () => ipcRenderer.invoke(IPC.listVersions),
   getVersion: (seq) => ipcRenderer.invoke(IPC.getVersion, seq),
   processPair: (req) => ipcRenderer.invoke(IPC.processPair, req),
+  exportReport: (markdown, suggestedName) => ipcRenderer.invoke(IPC.exportReport, markdown, suggestedName),
+  copyText: (text) => ipcRenderer.invoke(IPC.copyText, text),
   onEvent: (listener) => {
     const handler = (_e: IpcRendererEvent, event: WatchEvent) => listener(event);
     ipcRenderer.on(IPC.event, handler);

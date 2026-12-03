@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { STRINGS as S } from "../i18n/strings";
-import { buildReviewPack, type WorkbenchView } from "../state/workbench";
+import { buildReport, buildReviewPack, type ReportIds, type WorkbenchView } from "../state/workbench";
 
 const PACK_FILENAME = "spice-rewind-review.md";
 
 type Status =
   | { kind: "none" }
   | { kind: "copied"; chars: number }
+  | { kind: "exported"; path: string }
+  | { kind: "exportFailed"; message: string }
   | { kind: "failed"; message: string; text: string };
 
-export function PackControls({ view }: { view: WorkbenchView }) {
+function reportName(ids: ReportIds | undefined): string {
+  return ids?.newSeq != null ? `spice-rewind-report-${ids.newSeq}.md` : "spice-rewind-report.md";
+}
+
+export function PackControls({ view, reportIds }: { view: WorkbenchView; reportIds?: ReportIds }) {
   const [status, setStatus] = useState<Status>({ kind: "none" });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const area = useRef<HTMLTextAreaElement | null>(null);
@@ -33,8 +39,14 @@ export function PackControls({ view }: { view: WorkbenchView }) {
     const text = buildReviewPack(view);
     if (timer.current) clearTimeout(timer.current);
     try {
-      if (!navigator.clipboard) throw new Error("Clipboard API unavailable (insecure context?)");
-      await navigator.clipboard.writeText(text);
+      const bridge = window.spiceRewind;
+      if (bridge) {
+        const r = await bridge.copyText(text);
+        if (!r.ok) throw new Error(r.error);
+      } else {
+        if (!navigator.clipboard) throw new Error("Clipboard API unavailable (insecure context?)");
+        await navigator.clipboard.writeText(text);
+      }
       setStatus({ kind: "copied", chars: text.length });
       timer.current = setTimeout(() => setStatus({ kind: "none" }), 3000);
     } catch (e) {
@@ -59,6 +71,41 @@ export function PackControls({ view }: { view: WorkbenchView }) {
     }
   };
 
+  const exportReport = async () => {
+    if (timer.current) clearTimeout(timer.current);
+    const name = reportName(reportIds);
+    try {
+      const markdown = buildReport(view, reportIds, new Date().toISOString());
+      const bridge = window.spiceRewind;
+      if (bridge) {
+        const r = await bridge.exportReport(markdown, name);
+        if (!r.ok) throw new Error(r.error);
+        if (r.value.cancelled) {
+          setStatus({ kind: "none" });
+          return;
+        }
+        setStatus({ kind: "exported", path: r.value.path });
+      } else {
+        const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        try {
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } finally {
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+        setStatus({ kind: "exported", path: name });
+      }
+    } catch (e) {
+      console.error("Report export failed", e);
+      setStatus({ kind: "exportFailed", message: e instanceof Error ? e.message : String(e) });
+    }
+  };
+
   return (
     <>
       <div className="actions">
@@ -68,12 +115,25 @@ export function PackControls({ view }: { view: WorkbenchView }) {
         <button type="button" className="btn" disabled={!enabled} onClick={download}>
           {S.right.download}
         </button>
+        <button type="button" className="btn" disabled={!enabled} onClick={() => void exportReport()}>
+          {S.right.exportReport}
+        </button>
       </div>
       {!enabled && <p className="dim">{S.right.needNew}</p>}
       <div role="status" aria-live="polite">
         {status.kind === "copied" && (
           <p>
             {S.right.copied} ({status.chars} {S.right.chars})
+          </p>
+        )}
+        {status.kind === "exported" && (
+          <p>
+            {S.right.exported} {status.path}
+          </p>
+        )}
+        {status.kind === "exportFailed" && (
+          <p className="parse-error" role="alert">
+            <span className="badge badge-error">{S.right.exportFailed}</span> {status.message}
           </p>
         )}
       </div>

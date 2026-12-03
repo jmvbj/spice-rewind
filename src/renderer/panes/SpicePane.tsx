@@ -1,14 +1,17 @@
 import { STRINGS as S } from "../i18n/strings";
-import { summarizeFindings, type WorkbenchView } from "../state/workbench";
+import { summarizeFindings, type ReportIds, type WorkbenchView } from "../state/workbench";
 import { Pane } from "./Pane";
 import { PackControls } from "./PackControls";
 
 export function SpicePane({
   view,
   onChangedOnly,
+  reportIds,
 }: {
   view: WorkbenchView;
   onChangedOnly: (value: boolean) => void;
+  /** Desktop only: snapshot sequence numbers, used in report labels and the default file name. */
+  reportIds?: ReportIds;
 }) {
   const loaded = view.new !== null;
   const sum = summarizeFindings(view.findings);
@@ -63,7 +66,7 @@ export function SpicePane({
         <p className="dim">{S.timeline.empty}</p>
       )}
       <h3 className="section-title">{S.right.ai}</h3>
-      <PackControls view={view} />
+      <PackControls view={view} reportIds={reportIds} />
     </Pane>
   );
 }

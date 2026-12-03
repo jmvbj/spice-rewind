@@ -36,6 +36,8 @@ export interface ProcessPairResult extends ProcessResultValue {
   newMeta: SnapshotMeta;
 }
 
+export type ExportReportResult = { cancelled: true } | { cancelled: false; path: string };
+
 export type WatchEvent =
   | { type: 'ready'; folder: string }
   | { type: 'version'; meta: SnapshotMeta; warnings: Warning[] }
@@ -53,6 +55,13 @@ export interface SpiceRewindApi {
   listVersions(): Promise<IpcResult<SnapshotMeta[]>>;
   getVersion(seq: number): Promise<IpcResult<Snapshot | null>>;
   processPair(req: ProcessPairRequest): Promise<IpcResult<ProcessPairResult>>;
+  /**
+   * Asks for a save path (default: `suggestedName` in the watched folder) and writes `markdown` there.
+   * Errors carry the target path and the system message.
+   */
+  exportReport(markdown: string, suggestedName: string): Promise<IpcResult<ExportReportResult>>;
+  /** Writes `text` to the system clipboard through the Electron main process. */
+  copyText(text: string): Promise<IpcResult<null>>;
   /** Subscribes to watcher events; returns an unsubscribe function. */
   onEvent(listener: (event: WatchEvent) => void): () => void;
 }

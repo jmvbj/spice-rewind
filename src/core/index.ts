@@ -8,3 +8,4 @@ export * from './audit';
 export * from './diff';
 export * from './generateSpice';
 export * from './aiPack';
+export * from './report';

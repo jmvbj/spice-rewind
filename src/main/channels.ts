@@ -8,5 +8,10 @@ export const IPC = {
   listVersions: 'spice-rewind:list-versions',
   getVersion: 'spice-rewind:get-version',
   processPair: 'spice-rewind:process-pair',
+  exportReport: 'spice-rewind:export-report',
+  copyText: 'spice-rewind:copy-text',
   event: 'spice-rewind:event',
 } as const;
+
+/** Upper bound for text sent over the export/clipboard IPC (characters). */
+export const MAX_IPC_TEXT = 5 * 1024 * 1024;

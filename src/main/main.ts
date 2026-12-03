@@ -1,14 +1,15 @@
 // Electron main process: window, IPC, folder watcher, snapshot store, worker thread, graceful quit.
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
-import { stat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { rename, rm, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FolderWatcher } from '../node/watcher';
 import { SnapshotStore } from '../node/snapshotStore';
 import { WorkerClient } from '../node/workerClient';
 import type {
   DesktopSettings,
+  ExportReportResult,
   IpcResult,
   ProcessPairRequest,
   ProcessPairResult,
@@ -18,7 +19,7 @@ import type {
   Warning,
   WatchStarted,
 } from './bridge';
-import { IPC } from './channels';
+import { IPC, MAX_IPC_TEXT } from './channels';
 import { loadSettings, sanitizeSettings, saveSettings } from './settings';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -144,7 +145,54 @@ async function processPair(raw: unknown): Promise<ProcessPairResult> {
   };
 }
 
+function asText(v: unknown, name: string): string {
+  if (typeof v !== 'string') throw new Error(`${name} must be a string`);
+  if (v.length > MAX_IPC_TEXT) throw new Error(`${name} exceeds the ${MAX_IPC_TEXT}-character limit`);
+  return v;
+}
+
+/** Keeps only a safe `.md` file name from a renderer-supplied suggestion. */
+function safeReportName(v: unknown): string {
+  const raw = typeof v === 'string' ? basename(v.trim()) : '';
+  const cleaned = raw.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_');
+  const name = cleaned === '' || cleaned === '.' || cleaned === '..' ? 'spice-rewind-report.md' : cleaned;
+  return /\.md$/i.test(name) ? name : `${name}.md`;
+}
+
+async function exportReport(markdown: unknown, suggestedName: unknown): Promise<ExportReportResult> {
+  const text = asText(markdown, 'markdown');
+  const name = safeReportName(suggestedName);
+  const dir = watcher?.folder ?? settings.folder ?? app.getPath('documents');
+  const opts = {
+    title: 'Export review report',
+    defaultPath: join(dir, name),
+    filters: [{ name: 'Markdown', extensions: ['md'] }],
+  };
+  const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+  if (r.canceled || !r.filePath) return { cancelled: true };
+  const target = r.filePath;
+  const tmp = `${target}.${process.pid}.tmp`;
+  try {
+    await writeFile(tmp, text, 'utf8');
+    await rename(tmp, target);
+  } catch (e) {
+    console.error(`[main] exporting report to ${target} failed:`, e);
+    try {
+      await rm(tmp, { force: true });
+    } catch (cleanupErr) {
+      console.error(`[main] removing temp file ${tmp} failed:`, cleanupErr);
+    }
+    throw new Error(`Cannot write ${target}: ${errMsg(e)}`);
+  }
+  return { cancelled: false, path: target };
+}
+
 function registerIpc(): void {
+  handle(IPC.exportReport, exportReport);
+  handle(IPC.copyText, async (text: unknown) => {
+    clipboard.writeText(asText(text, 'text'));
+    return null;
+  });
   handle(IPC.chooseFolder, async () => {
     const opts = { properties: ['openDirectory' as const], defaultPath: settings.folder ?? undefined };
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);

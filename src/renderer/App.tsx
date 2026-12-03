@@ -47,7 +47,11 @@ function DesktopApp({ api }: { api: SpiceRewindApi }) {
     <Shell>
       <VersionTimelinePane wb={wb} />
       <DiffPane view={wb.view} onModeChange={wb.setDiffMode} />
-      <SpicePane view={wb.view} onChangedOnly={wb.setChangedNetsOnly} />
+      <SpicePane
+        view={wb.view}
+        onChangedOnly={wb.setChangedNetsOnly}
+        reportIds={{ oldSeq: wb.timeline.oldSeq, newSeq: wb.timeline.newSeq }}
+      />
     </Shell>
   );
 }

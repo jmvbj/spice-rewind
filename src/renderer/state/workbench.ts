@@ -14,6 +14,7 @@ import {
   type Warning,
 } from "../../core";
 import { buildAiPack } from "../../core/aiPack";
+import { buildReviewReport } from "../../core/report";
 import { DEFAULT_RULES, formatRulesText } from "../../core/rules";
 
 export type { DiffMode };
@@ -125,6 +126,31 @@ export function buildReviewPack(view: WorkbenchView): string {
     out = out.replace("=== AUDIT FINDINGS ===", "=== AUDIT FINDINGS (changed nets only) ===");
   }
   return out;
+}
+
+/** Snapshot sequence numbers shown in the report (desktop only). */
+export interface ReportIds {
+  oldSeq: number | null;
+  newSeq: number | null;
+}
+
+function slotLabel(slot: SlotParse | null, seq: number | null | undefined): string | null {
+  if (!slot) return null;
+  return seq != null ? `#${seq} ${slot.file.name}` : slot.file.name;
+}
+
+/** Pure: builds the Markdown Review_Report from the current view; the timestamp is supplied by the caller. */
+export function buildReport(view: WorkbenchView, ids: ReportIds | undefined, timestamp: string): string {
+  return buildReviewReport({
+    timestamp,
+    oldLabel: slotLabel(view.old, ids?.oldSeq),
+    newLabel: slotLabel(view.new, ids?.newSeq),
+    diffMode: view.diffMode,
+    changedNetsOnly: view.changedNetsOnly,
+    diff: view.diff,
+    findings: view.findings,
+    spice: view.spice,
+  });
 }
 
 export function parseSlot(file: SlotFile | null): SlotParse | null {
