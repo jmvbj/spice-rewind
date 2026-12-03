@@ -35,7 +35,7 @@ describe('SnapshotStore', () => {
     const r = await store.addVersion(src(), text);
     expect(r.status).toBe('created');
     const names = await readdir(join(tmp, STORE_DIR_NAME));
-    expect(names.sort()).toEqual(['0001-demo.net.json', 'index.json']);
+    expect(names.sort()).toEqual(['0001-demo.net.json', 'index.json', 'projects.json']);
     const snap = await store.getVersion(1);
     expect(snap?.sourceName).toBe('demo.net');
     expect(snap?.hash).toMatch(/^[0-9a-f]{64}$/);
@@ -117,7 +117,7 @@ describe('SnapshotStore', () => {
     expect(store.listVersions()).toHaveLength(1);
     const empty = await store.addVersion(src(), '');
     expect(empty.status).toBe('parse-error');
-    expect((await readdir(join(tmp, STORE_DIR_NAME))).sort()).toEqual(['0001-demo.net.json', 'index.json']);
+    expect((await readdir(join(tmp, STORE_DIR_NAME))).sort()).toEqual(['0001-demo.net.json', 'index.json', 'projects.json']);
   });
 
   it('throws a write error naming the directory and system message', async () => {

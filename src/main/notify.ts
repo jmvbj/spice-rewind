@@ -9,11 +9,13 @@ export { notificationText };
 
 /** Computes the notification text for a freshly stored snapshot (main-thread core diff, a few ms). */
 export async function buildVersionNotice(store: SnapshotStore, meta: SnapshotMeta): Promise<NotificationText> {
+  const projectName = store.getProject(meta.projectId)?.name;
+  // Only versions of the same project are comparable.
   const prev = store
-    .listVersions()
+    .listVersions(meta.projectId)
     .filter((v) => v.seq < meta.seq)
     .reduce<SnapshotMeta | null>((m, v) => (m === null || v.seq > m.seq ? v : m), null);
-  if (!prev) return notificationText(meta.seq, meta.sourceName, null, null);
+  if (!prev) return notificationText(meta.rev, meta.sourceName, null, null, projectName);
   let changed: number | null = null;
   try {
     const [a, b] = await Promise.all([store.getVersion(prev.seq), store.getVersion(meta.seq)]);
@@ -24,7 +26,7 @@ export async function buildVersionNotice(store: SnapshotStore, meta: SnapshotMet
   } catch (e) {
     console.error('[notify] diff for notification failed:', e);
   }
-  return notificationText(meta.seq, meta.sourceName, prev.seq, changed);
+  return notificationText(meta.rev, meta.sourceName, prev.rev, changed, projectName);
 }
 
 /**

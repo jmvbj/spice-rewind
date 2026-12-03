@@ -42,9 +42,9 @@ describe('MCP server tools', () => {
     await rm(empty, { recursive: true, force: true });
   });
 
-  it('lists the three tools', async () => {
+  it('lists the four tools', async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(['get_diff', 'get_latest_spice', 'run_audit']);
+    expect(tools.map((t) => t.name).sort()).toEqual(['get_diff', 'get_latest_spice', 'list_projects', 'run_audit']);
   });
 
   it('get_latest_spice returns Canonical_SPICE', async () => {

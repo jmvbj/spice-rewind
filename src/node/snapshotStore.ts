@@ -1,13 +1,16 @@
 // Snapshot store: reads/writes <folder>/.spicerewind/ (Node-only side effects).
-// Layout: index.json (ordered timeline) + NNNN-<sourceName>.json (self-contained snapshot).
+// Layout: index.json (ordered timeline), projects.json (project records) and NNNN-<sourceName>.json
+// (self-contained snapshot). Every snapshot belongs to one project; history and diffs never cross projects.
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { generateSpice, parseNetlist } from '../core/index';
-import type { EngineError, NetlistModel, Warning } from '../core/index';
+import { generateSpice, identifyProject, matchProjects, parseNetlist, sourceStem } from '../core/index';
+import type { EngineError, NetlistModel, ProjectIdentity, Warning } from '../core/index';
 
 export const STORE_DIR_NAME = '.spicerewind';
 const INDEX_FILE = 'index.json';
+const LEGACY_INDEX_FILE = 'index.legacy.json';
+const PROJECTS_FILE = 'projects.json';
 const VERSION_FILE_RE = /^(\d{4,})-.*\.json$/;
 
 export interface SnapshotMeta {
@@ -17,6 +20,10 @@ export interface SnapshotMeta {
   hash: string;
   componentCount: number;
   netCount: number;
+  /** Project this snapshot belongs to. */
+  projectId: string;
+  /** 1-based revision number inside the project. */
+  rev: number;
 }
 
 export interface Snapshot extends SnapshotMeta {
@@ -24,8 +31,32 @@ export interface Snapshot extends SnapshotMeta {
   model: NetlistModel;
 }
 
+export interface ProjectRecord {
+  id: string;
+  name: string;
+  /** True once the user renamed the project; the name is then never derived automatically. */
+  nameLocked: boolean;
+  /** Identity of the project's latest version; used to place new netlists. */
+  identity: ProjectIdentity;
+  createdAt: string;
+}
+
+export interface ProjectInfo extends ProjectRecord {
+  versionCount: number;
+  latestSeq: number;
+  latestTimestamp: string;
+}
+
+export interface AddVersionOptions {
+  /**
+   * True for files that already existed (unchanged) when watching started. They are skipped when their
+   * content matches ANY stored version, so restarting the watcher does not create duplicates.
+   */
+  initialScan?: boolean;
+}
+
 export type AddVersionResult =
-  | { status: 'created'; meta: SnapshotMeta; warnings: Warning[] }
+  | { status: 'created'; meta: SnapshotMeta; warnings: Warning[]; projectCreated: boolean }
   | { status: 'duplicate'; meta: SnapshotMeta; warnings: Warning[] }
   | { status: 'parse-error'; error: EngineError; warnings: Warning[] };
 
@@ -49,7 +80,8 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function isMeta(v: unknown): v is SnapshotMeta {
+/** Fields every snapshot has; project fields are optional because older stores lack them. */
+function isBaseMeta(v: unknown): v is Omit<SnapshotMeta, 'projectId' | 'rev'> & { projectId?: unknown; rev?: unknown } {
   return (
     isRecord(v) &&
     typeof v.seq === 'number' &&
@@ -64,12 +96,40 @@ function isMeta(v: unknown): v is SnapshotMeta {
 }
 
 function isSnapshot(v: unknown): v is Snapshot {
-  if (!isMeta(v)) return false;
+  if (!isBaseMeta(v)) return false;
   const rec = v as unknown as Record<string, unknown>;
   return typeof rec.spice === 'string' && isRecord(rec.model);
 }
 
-function toMeta(s: SnapshotMeta): SnapshotMeta {
+function isStringArray(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every((x) => typeof x === 'string');
+}
+
+function isIdentity(v: unknown): v is ProjectIdentity {
+  return (
+    isRecord(v) &&
+    typeof v.primaryKey === 'string' &&
+    typeof v.primaryName === 'string' &&
+    typeof v.primaryIsChip === 'boolean' &&
+    isStringArray(v.secondaryKeys) &&
+    isStringArray(v.signature)
+  );
+}
+
+function isProjectRecord(v: unknown): v is ProjectRecord {
+  return (
+    isRecord(v) &&
+    typeof v.id === 'string' &&
+    v.id !== '' &&
+    typeof v.name === 'string' &&
+    typeof v.nameLocked === 'boolean' &&
+    typeof v.createdAt === 'string' &&
+    isIdentity(v.identity)
+  );
+}
+
+/** Normalizes any index entry; missing project fields become '' / 0 and are filled in by classification. */
+function toMeta(s: { [K in keyof SnapshotMeta]?: unknown } & Omit<SnapshotMeta, 'projectId' | 'rev'>): SnapshotMeta {
   return {
     seq: s.seq,
     timestamp: s.timestamp,
@@ -77,6 +137,8 @@ function toMeta(s: SnapshotMeta): SnapshotMeta {
     hash: s.hash,
     componentCount: s.componentCount,
     netCount: s.netCount,
+    projectId: typeof s.projectId === 'string' ? s.projectId : '',
+    rev: typeof s.rev === 'number' && Number.isInteger(s.rev) ? s.rev : 0,
   };
 }
 
@@ -90,6 +152,12 @@ function safeFileName(name: string): string {
 
 function versionFileName(seq: number, sourceName: string): string {
   return `${String(seq).padStart(4, '0')}-${safeFileName(sourceName)}.json`;
+}
+
+/** Identity used when a snapshot's model cannot be read: derived from the file name only. */
+function fallbackIdentity(sourceName: string): ProjectIdentity {
+  const stem = sourceStem(sourceName);
+  return { primaryKey: `FILE:${stem.toUpperCase().replace(/\s+/g, '')}`, primaryName: stem, primaryIsChip: false, secondaryKeys: [], signature: [] };
 }
 
 /** Writes to a temp file then renames into place so an interrupted write never leaves a partial file. */
@@ -112,6 +180,7 @@ export class SnapshotStore {
   /** Warnings collected while opening/reading (corrupt index, skipped files). */
   readonly warnings: Warning[] = [];
   private index: SnapshotMeta[] = [];
+  private projects: ProjectRecord[] = [];
   private fileNames = new Map<number, string>();
 
   private constructor(readonly folder: string) {}
@@ -147,18 +216,23 @@ export class SnapshotStore {
       if (m) this.fileNames.set(Number(m[1]), n);
     }
 
+    await this.loadProjects();
+
+    let indexExisted = false;
     let indexOk = false;
     try {
       const raw = await readFile(join(this.dir, INDEX_FILE), 'utf8');
+      indexExisted = true;
       const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.every(isMeta)) {
-        this.index = (parsed as SnapshotMeta[]).map(toMeta).sort((a, b) => a.seq - b.seq);
+      if (Array.isArray(parsed) && parsed.every(isBaseMeta)) {
+        this.index = parsed.map((m) => toMeta(m as never)).sort((a, b) => a.seq - b.seq);
         indexOk = true;
       } else {
         this.warn('INDEX_CORRUPT', `Snapshot index ${join(this.dir, INDEX_FILE)} has an invalid structure; rebuilding from version files`);
       }
     } catch (e) {
       if ((e as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        indexExisted = true;
         this.warn('INDEX_CORRUPT', `Snapshot index ${join(this.dir, INDEX_FILE)} is unreadable (${errMsg(e)}); rebuilding from version files`);
       } else if (versionFiles.length > 0) {
         this.warn('INDEX_MISSING', `Snapshot index missing in ${this.dir}; rebuilding from version files`);
@@ -167,6 +241,28 @@ export class SnapshotStore {
       }
     }
     if (!indexOk) await this.rebuildIndex(versionFiles);
+    await this.ensureClassified(indexOk && indexExisted);
+    if (!indexOk) {
+      // A rebuilt index is written back so the next open is clean.
+      try {
+        await this.persist();
+      } catch (e) {
+        this.warn('INDEX_REWRITE_FAILED', `Could not rewrite snapshot index in ${this.dir}: ${errMsg(e)}`);
+      }
+    }
+  }
+
+  private async loadProjects(): Promise<void> {
+    try {
+      const raw = await readFile(join(this.dir, PROJECTS_FILE), 'utf8');
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.every(isProjectRecord)) this.projects = parsed;
+      else this.warn('PROJECTS_CORRUPT', `Project list ${join(this.dir, PROJECTS_FILE)} has an invalid structure; projects will be rebuilt`);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        this.warn('PROJECTS_CORRUPT', `Project list ${join(this.dir, PROJECTS_FILE)} is unreadable (${errMsg(e)}); projects will be rebuilt`);
+      }
+    }
   }
 
   private async rebuildIndex(versionFiles: string[]): Promise<void> {
@@ -177,11 +273,6 @@ export class SnapshotStore {
     }
     metas.sort((a, b) => a.seq - b.seq);
     this.index = metas;
-    try {
-      await atomicWrite(join(this.dir, INDEX_FILE), JSON.stringify(this.index, null, 2));
-    } catch (e) {
-      this.warn('INDEX_REWRITE_FAILED', `Could not rewrite snapshot index in ${this.dir}: ${errMsg(e)}`);
-    }
   }
 
   private async readSnapshotFile(fileName: string): Promise<Snapshot | undefined> {
@@ -199,45 +290,180 @@ export class SnapshotStore {
     }
   }
 
-  /** Timeline ordered by sequence number. */
-  listVersions(): SnapshotMeta[] {
-    return this.index.map(toMeta);
+  // ---- classification -------------------------------------------------------------------------------
+
+  private nextProjectId(): string {
+    let max = 0;
+    for (const p of this.projects) {
+      const m = /^p(\d+)$/.exec(p.id);
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+    return `p${max + 1}`;
+  }
+
+  /** The existing project that `identity` belongs to (best score among matches), if any. */
+  private findProject(identity: ProjectIdentity): ProjectRecord | undefined {
+    let best: { p: ProjectRecord; score: number } | undefined;
+    for (const p of this.projects) {
+      const m = matchProjects(p.identity, identity);
+      if (m.same && (!best || m.score > best.score)) best = { p, score: m.score };
+    }
+    return best?.p;
+  }
+
+  /** Puts a version with this identity into a matching project (updating it) or a new one. */
+  private assign(identity: ProjectIdentity, timestamp: string): { project: ProjectRecord; created: boolean } {
+    const found = this.findProject(identity);
+    if (found) {
+      found.identity = identity;
+      return { project: found, created: false };
+    }
+    const project: ProjectRecord = {
+      id: this.nextProjectId(),
+      name: identity.primaryName,
+      nameLocked: false,
+      identity,
+      createdAt: timestamp,
+    };
+    this.projects.push(project);
+    return { project, created: true };
+  }
+
+  private recomputeRevs(): void {
+    const counters = new Map<string, number>();
+    for (const m of [...this.index].sort((a, b) => a.seq - b.seq)) {
+      const n = (counters.get(m.projectId) ?? 0) + 1;
+      counters.set(m.projectId, n);
+      m.rev = n;
+    }
+  }
+
+  private async identityOfSeq(meta: SnapshotMeta): Promise<ProjectIdentity> {
+    const fileName = this.fileNames.get(meta.seq);
+    const snap = fileName ? await this.readSnapshotFile(fileName) : undefined;
+    return snap ? identifyProject(snap.model) : fallbackIdentity(meta.sourceName);
+  }
+
+  /**
+   * Assigns every snapshot without a valid project to a project (this is also the migration of stores created
+   * before projects existed). Writes the result; a failed write is reported as a warning and the in-memory
+   * state stays valid.
+   */
+  private async ensureClassified(hadValidIndexFile: boolean): Promise<void> {
+    const known = new Set(this.projects.map((p) => p.id));
+    const pending = this.index.filter((m) => !known.has(m.projectId));
+    if (pending.length === 0) {
+      this.recomputeRevs();
+      return;
+    }
+    // Old project assignments that point at missing projects cannot be trusted; classify those again.
+    for (const m of pending) m.projectId = '';
+    const legacy = pending.length === this.index.length;
+    if (legacy) this.projects = [];
+    if (hadValidIndexFile && legacy) {
+      try {
+        await copyFile(join(this.dir, INDEX_FILE), join(this.dir, LEGACY_INDEX_FILE));
+      } catch (e) {
+        this.warn('MIGRATION_BACKUP_FAILED', `Could not back up the old index before migrating: ${errMsg(e)}`);
+      }
+    }
+    for (const meta of pending) {
+      const identity = await this.identityOfSeq(meta);
+      meta.projectId = this.assign(identity, meta.timestamp).project.id;
+    }
+    this.pruneEmptyProjects();
+    this.recomputeRevs();
+    try {
+      await this.persist();
+    } catch (e) {
+      this.warn('INDEX_REWRITE_FAILED', `Could not save the project assignment in ${this.dir}: ${errMsg(e)}`);
+    }
+  }
+
+  private pruneEmptyProjects(): void {
+    const used = new Set(this.index.map((m) => m.projectId));
+    this.projects = this.projects.filter((p) => used.has(p.id));
+  }
+
+  private async persist(): Promise<void> {
+    await mkdir(this.dir, { recursive: true });
+    await atomicWrite(join(this.dir, PROJECTS_FILE), JSON.stringify(this.projects, null, 2));
+    await atomicWrite(join(this.dir, INDEX_FILE), JSON.stringify(this.index, null, 2));
+  }
+
+  // ---- queries --------------------------------------------------------------------------------------
+
+  /** Timeline ordered by sequence number; `projectId` restricts it to one project. */
+  listVersions(projectId?: string): SnapshotMeta[] {
+    return this.index.filter((m) => projectId === undefined || m.projectId === projectId).map((m) => ({ ...m }));
+  }
+
+  /** Projects, most recently updated first. */
+  listProjects(): ProjectInfo[] {
+    const infos: ProjectInfo[] = [];
+    for (const p of this.projects) {
+      const metas = this.index.filter((m) => m.projectId === p.id);
+      const last = metas[metas.length - 1];
+      if (!last) continue;
+      infos.push({ ...p, versionCount: metas.length, latestSeq: last.seq, latestTimestamp: last.timestamp });
+    }
+    return infos.sort((a, b) => b.latestSeq - a.latestSeq);
+  }
+
+  getProject(projectId: string): ProjectInfo | undefined {
+    return this.listProjects().find((p) => p.id === projectId);
   }
 
   /** Loads one full snapshot; undefined when unknown or its file is invalid (a warning is recorded). */
   async getVersion(seq: number): Promise<Snapshot | undefined> {
-    if (!this.index.some((m) => m.seq === seq)) return undefined;
+    const meta = this.index.find((m) => m.seq === seq);
+    if (!meta) return undefined;
     const fileName = this.fileNames.get(seq);
     if (!fileName) {
       this.warn('SNAPSHOT_INVALID', `Snapshot file for sequence ${seq} not found in ${this.dir}`);
       return undefined;
     }
-    return this.readSnapshotFile(fileName);
+    const snap = await this.readSnapshotFile(fileName);
+    // The index is the source of truth for project and revision (they change on merge/split).
+    return snap ? { ...snap, projectId: meta.projectId, rev: meta.rev } : undefined;
   }
 
-  latestMeta(): SnapshotMeta | undefined {
-    const last = this.index[this.index.length - 1];
-    return last ? toMeta(last) : undefined;
+  /** Latest snapshot meta overall, or of one project. */
+  latestMeta(projectId?: string): SnapshotMeta | undefined {
+    for (let i = this.index.length - 1; i >= 0; i--) {
+      const m = this.index[i];
+      if (m && (projectId === undefined || m.projectId === projectId)) return { ...m };
+    }
+    return undefined;
   }
 
-  async latest(): Promise<Snapshot | undefined> {
-    const meta = this.latestMeta();
+  async latest(projectId?: string): Promise<Snapshot | undefined> {
+    const meta = this.latestMeta(projectId);
     return meta ? this.getVersion(meta.seq) : undefined;
   }
 
+  private latestPerProject(): SnapshotMeta[] {
+    const out: SnapshotMeta[] = [];
+    for (const p of this.projects) {
+      const m = this.latestMeta(p.id);
+      if (m) out.push(m);
+    }
+    return out;
+  }
+
+  // ---- writes ---------------------------------------------------------------------------------------
+
   /**
-   * Parses `text`, and writes a new snapshot unless it is hash-equal to the latest snapshot of the same
-   * source file or fails to parse (existing snapshots stay untouched). Throws SnapshotWriteError on I/O failure.
+   * Parses `text`, classifies it into a project and writes a new snapshot, unless it is hash-equal to the latest
+   * snapshot of a project (or, for `initialScan`, to any stored snapshot) or fails to parse (existing snapshots
+   * stay untouched). Throws SnapshotWriteError on I/O failure.
    */
-  async addVersion(sourcePath: string, text: string): Promise<AddVersionResult> {
+  async addVersion(sourcePath: string, text: string, options: AddVersionOptions = {}): Promise<AddVersionResult> {
     const sourceName = basename(sourcePath);
     const hash = hashText(text);
 
-    // Folder-level history: compare against the latest version overall, whatever its filename.
-    const prev = this.index[this.index.length - 1];
-    if (prev && prev.hash === hash) {
-      return { status: 'duplicate', meta: toMeta(prev), warnings: [] };
-    }
+    const known = options.initialScan ? this.index.find((m) => m.hash === hash) : this.latestPerProject().find((m) => m.hash === hash);
+    if (known) return { status: 'duplicate', meta: { ...known }, warnings: [] };
 
     const parsed = parseNetlist(text, sourceName);
     if (!parsed.ok) {
@@ -245,31 +471,132 @@ export class SnapshotStore {
     }
     const model = parsed.value;
     const spice = generateSpice(model);
+    const identity = identifyProject(model);
+
+    // Work on copies so a failed write leaves the in-memory state unchanged.
+    const savedProjects = this.projects;
+    this.projects = this.projects.map((p) => ({ ...p }));
+    const timestamp = new Date().toISOString();
+    const { project, created } = this.assign(identity, timestamp);
 
     const maxSeq = Math.max(0, ...this.index.map((m) => m.seq), ...this.fileNames.keys());
     const meta: SnapshotMeta = {
       seq: maxSeq + 1,
-      timestamp: new Date().toISOString(),
+      timestamp,
       sourceName,
       hash,
       componentCount: model.components.length,
       netCount: model.nets.length,
+      projectId: project.id,
+      rev: this.index.filter((m) => m.projectId === project.id).length + 1,
     };
     const fileName = versionFileName(meta.seq, sourceName);
     const snapshot: Snapshot = { ...meta, spice, model };
-    const newIndex = [...this.index, meta];
+    const savedIndex = this.index;
+    this.index = [...this.index, meta];
 
     try {
       await mkdir(this.dir, { recursive: true });
       await atomicWrite(join(this.dir, fileName), JSON.stringify(snapshot, null, 2));
-      await atomicWrite(join(this.dir, INDEX_FILE), JSON.stringify(newIndex, null, 2));
+      await this.persist();
     } catch (e) {
+      this.projects = savedProjects;
+      this.index = savedIndex;
       console.error(`snapshotStore: write failed in ${this.dir}: ${errMsg(e)}`);
       throw new SnapshotWriteError(this.dir, e);
     }
-    this.index = newIndex;
     this.fileNames.set(meta.seq, fileName);
-    return { status: 'created', meta: toMeta(meta), warnings: parsed.warnings };
+    return { status: 'created', meta: { ...meta }, warnings: parsed.warnings, projectCreated: created };
+  }
+
+  /** Renames a project. An empty name unlocks it and restores the automatic name. */
+  async renameProject(projectId: string, name: string): Promise<ProjectInfo> {
+    const p = this.projects.find((x) => x.id === projectId);
+    if (!p) throw new Error(`Unknown project: ${projectId}`);
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    const before = { name: p.name, nameLocked: p.nameLocked };
+    p.name = trimmed === '' ? p.identity.primaryName : trimmed;
+    p.nameLocked = trimmed !== '';
+    try {
+      await this.persist();
+    } catch (e) {
+      p.name = before.name;
+      p.nameLocked = before.nameLocked;
+      throw new SnapshotWriteError(this.dir, e);
+    }
+    const info = this.getProject(projectId);
+    if (!info) throw new Error(`Project ${projectId} has no versions`);
+    return info;
+  }
+
+  /** Moves every version of `fromId` into `intoId` and removes `fromId`. */
+  async mergeProjects(fromId: string, intoId: string): Promise<ProjectInfo> {
+    if (fromId === intoId) throw new Error('Cannot merge a project into itself');
+    const from = this.projects.find((p) => p.id === fromId);
+    const into = this.projects.find((p) => p.id === intoId);
+    if (!from) throw new Error(`Unknown project: ${fromId}`);
+    if (!into) throw new Error(`Unknown project: ${intoId}`);
+    const fromLatest = this.latestMeta(fromId);
+    const intoLatest = this.latestMeta(intoId);
+    const savedIndex = this.index;
+    const savedProjects = this.projects;
+    const savedIdentity = into.identity;
+    this.index = this.index.map((m) => (m.projectId === fromId ? { ...m, projectId: intoId } : { ...m }));
+    this.projects = this.projects.filter((p) => p.id !== fromId);
+    if (fromLatest && intoLatest && fromLatest.seq > intoLatest.seq) into.identity = from.identity;
+    this.recomputeRevs();
+    try {
+      await this.persist();
+    } catch (e) {
+      this.index = savedIndex;
+      this.projects = savedProjects;
+      into.identity = savedIdentity;
+      throw new SnapshotWriteError(this.dir, e);
+    }
+    const info = this.getProject(intoId);
+    if (!info) throw new Error(`Project ${intoId} has no versions`);
+    return info;
+  }
+
+  /** Moves one version into a new project of its own (for a version that was filed under the wrong project). */
+  async splitVersion(seq: number): Promise<ProjectInfo> {
+    const meta = this.index.find((m) => m.seq === seq);
+    if (!meta) throw new Error(`Unknown snapshot sequence number: ${seq}`);
+    const siblings = this.index.filter((m) => m.projectId === meta.projectId);
+    if (siblings.length < 2) throw new Error('This version is the only one in its project');
+    const identity = await this.identityOfSeq(meta);
+    const oldProject = this.projects.find((p) => p.id === meta.projectId);
+    const remainingLatest = [...siblings].reverse().find((m) => m.seq !== seq);
+    const oldIdentity = remainingLatest && oldProject ? await this.identityOfSeq(remainingLatest) : undefined;
+
+    const savedIndex = this.index;
+    const savedProjects = this.projects;
+    const newProject: ProjectRecord = {
+      id: this.nextProjectId(),
+      name: identity.primaryName,
+      nameLocked: false,
+      identity,
+      createdAt: meta.timestamp,
+    };
+    this.projects = [...this.projects.map((p) => (p.id === meta.projectId && oldIdentity ? { ...p, identity: oldIdentity } : { ...p })), newProject];
+    this.index = this.index.map((m) => (m.seq === seq ? { ...m, projectId: newProject.id } : { ...m }));
+    this.recomputeRevs();
+    try {
+      await this.persist();
+    } catch (e) {
+      this.index = savedIndex;
+      this.projects = savedProjects;
+      throw new SnapshotWriteError(this.dir, e);
+    }
+    const info = this.getProject(newProject.id);
+    if (!info) throw new Error(`Project ${newProject.id} has no versions`);
+    return info;
+  }
+
+  /** Whether a file existed unchanged before `startedAtMs` (used by the watcher to detect the initial scan). */
+  static async isOlderThan(filePath: string, startedAtMs: number): Promise<boolean> {
+    const st = await stat(filePath);
+    return st.mtimeMs < startedAtMs;
   }
 }
 

@@ -12,9 +12,13 @@ export type Severity = 'error' | 'warn' | 'info';
 export interface AuditFinding {
   ruleId: string;
   severity: Severity;
+  /** English text, used by the CLI, MCP, reports and the AI pack. */
   message: string;
   designators: string[];
   nets: string[];
+  /** Stable message id so a UI can render the finding in another language from `args`. */
+  key?: string;
+  args?: Record<string, string | number>;
 }
 
 // ---------------------------------------------------------------------------
@@ -153,6 +157,8 @@ const floatingPins: AuditRule = (ctx) => {
       message: `${p.designator} pin ${p.pinId} is floating (net ${n.name} has no other pin)`,
       designators: [p.designator],
       nets: [n.name],
+      key: 'floatingNet',
+      args: { designator: p.designator, pin: p.pinId, net: n.name },
     });
   }
   for (const c of ctx.components) {
@@ -163,6 +169,8 @@ const floatingPins: AuditRule = (ctx) => {
       message: `${c.designator} has no pins connected to any net`,
       designators: [c.designator],
       nets: [],
+      key: 'floatingComponent',
+      args: { designator: c.designator },
     });
   }
   return out;
@@ -190,6 +198,8 @@ const singleEndedPassives: AuditRule = (ctx) => {
       message: `${c.designator} is single-ended: one pin is on a net with no other pin (${lonely.join(', ')})`,
       designators: [c.designator],
       nets: lonely,
+      key: 'singleEnded',
+      args: { designator: c.designator, nets: lonely.join(', ') },
     });
   }
   return out;
@@ -208,6 +218,8 @@ const unparseableValues: AuditRule = (ctx) => {
       message: `${c.designator} resistor value ${shown} cannot be parsed; value-dependent rules skipped`,
       designators: [c.designator],
       nets: [],
+      key: 'unparseableValue',
+      args: { designator: c.designator, value: shown },
     });
   }
   return out;
@@ -237,6 +249,8 @@ const bomMismatch: AuditRule = (ctx) => {
       message: `Value ${shownValue} uses different footprints: ${detail}`,
       designators: list.map((c) => c.designator),
       nets: [],
+      key: 'bomMismatch',
+      args: { value: shownValue, detail },
     });
   }
   return out;
@@ -301,6 +315,8 @@ const missingI2cPullup: AuditRule = (ctx) => {
       message: `Net ${n.name} has no pull-up resistor (${ctx.rules.pullupMinOhms}-${ctx.rules.pullupMaxOhms} ohm) to a power net: pull-up is missing`,
       designators: [],
       nets: [n.name],
+      key: 'i2cPullup',
+      args: { net: n.name, min: ctx.rules.pullupMinOhms, max: ctx.rules.pullupMaxOhms },
     });
   }
   return out;
@@ -333,6 +349,8 @@ const decouplingCount: AuditRule = (ctx) => {
       message: `Power net ${n.name} has ${caps.length} decoupling capacitor(s)${caps.length ? `: ${caps.join(', ')}` : ''}`,
       designators: caps,
       nets: [n.name],
+      key: caps.length ? 'decouplingCountList' : 'decouplingCount',
+      args: { net: n.name, count: caps.length, caps: caps.join(', ') },
     });
   }
   return out;
@@ -352,6 +370,8 @@ const decouplingMinimum: AuditRule = (ctx) => {
       message: `Power net ${n.name} has ${caps.length} decoupling capacitor(s), below the minimum ${ctx.rules.minDecoupling}`,
       designators: caps,
       nets: [n.name],
+      key: 'decouplingMin',
+      args: { net: n.name, count: caps.length, min: ctx.rules.minDecoupling },
     });
   }
   return out;
@@ -369,6 +389,8 @@ const powerGroundShort: AuditRule = (ctx) => {
         message: `Net ${n.name} is both a power net and a ground net: direct power-ground short`,
         designators: [],
         nets: [n.name],
+        key: 'shortDirect',
+        args: { net: n.name },
       });
     }
   }
@@ -389,6 +411,8 @@ const powerGroundShort: AuditRule = (ctx) => {
         message: `${c.designator} (0 ohm) connects power net ${pw} to ground net ${gd}`,
         designators: [c.designator],
         nets: [pw, gd].sort(naturalCompare),
+        key: 'shortZeroOhm',
+        args: { designator: c.designator, power: pw, ground: gd },
       });
     }
   }
@@ -449,6 +473,8 @@ const resistorDivider: AuditRule = (ctx) => {
       message: `Divider ${top.d}/${bottom.d} from ${top.net} (${formatVolts(vnom)}V nominal) to ${bottom.net}: Vout on ${n.name} = ${formatVolts(vout)}V`,
       designators: [top.d, bottom.d].sort(naturalCompare),
       nets: [n.name, top.net, bottom.net].sort(naturalCompare),
+      key: 'divider',
+      args: { top: top.d, bottom: bottom.d, topNet: top.net, bottomNet: bottom.net, net: n.name, volts: formatVolts(vnom), vout: formatVolts(vout) },
     });
   }
   return out;

@@ -69,10 +69,12 @@ export class FolderWatcher {
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private queue: Promise<void> = Promise.resolve();
   private stopped = false;
+  /** Files whose last change is older than this existed before watching started (initial scan). */
+  private readonly startedAt = Date.now();
 
   constructor(
     readonly folder: string,
-    private readonly store: SnapshotStore,
+    readonly store: SnapshotStore,
     private readonly callbacks: WatcherCallbacks = {},
     private readonly options: WatcherOptions = {},
   ) {}
@@ -127,7 +129,10 @@ export class FolderWatcher {
     try {
       const text = await readWithRetry(filePath, this.options.readRetries ?? 5, this.options.readRetryDelayMs ?? 200);
       if (this.stopped) return;
-      const result: AddVersionResult = await this.store.addVersion(filePath, text);
+      // Files that were already there and unchanged are matched against ALL stored versions, so restarting
+      // the watcher on a folder with several netlists does not create duplicate versions.
+      const initialScan = await SnapshotStore.isOlderThan(filePath, this.startedAt);
+      const result: AddVersionResult = await this.store.addVersion(filePath, text, { initialScan });
       if (this.stopped) return;
       if (result.status === 'created') this.callbacks.onVersion?.(result.meta, result.warnings);
       else if (result.status === 'duplicate') this.callbacks.onSkipped?.({ filePath, reason: 'duplicate', meta: result.meta });
@@ -137,6 +142,16 @@ export class FolderWatcher {
       console.error(`watcher: failed to process ${basename(filePath)}: ${err.message}`);
       if (!this.stopped) this.callbacks.onError?.(err, filePath);
     }
+  }
+
+  /** Runs n after all queued snapshot writes, and blocks later ones until it finishes (project edits). */
+  runExclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn);
+    this.queue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   }
 
   /** Closes chokidar, clears pending timers and drains in-flight work. Idempotent. */

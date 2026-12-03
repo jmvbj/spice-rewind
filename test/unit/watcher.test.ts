@@ -81,6 +81,34 @@ describe('FolderWatcher', () => {
   }, 20000);
 });
 
+describe('FolderWatcher restart', () => {
+  it('does not create duplicate versions when a folder with several netlists is watched again', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'spicerewind-restart-'));
+    const created: SnapshotMeta[] = [];
+    const skippedReasons: string[] = [];
+    const callbacks = { onVersion: (m: SnapshotMeta) => created.push(m), onSkipped: (s: { reason: string }) => skippedReasons.push(s.reason) };
+    const opts = { stabilityThresholdMs: 150, pollIntervalMs: 50, debounceMs: 20 };
+    try {
+      await copyFile(SAMPLE_A, join(dir, 'a.net'));
+      await copyFile(SAMPLE_B, join(dir, 'b.net'));
+      const first = await FolderWatcher.start(dir, callbacks, opts);
+      await waitFor(() => created.length === 2);
+      await first.stop();
+
+      // The files are unchanged. A second watcher must recognize both as already stored.
+      await sleep(100);
+      created.length = 0;
+      skippedReasons.length = 0;
+      const second = await FolderWatcher.start(dir, callbacks, opts);
+      await waitFor(() => skippedReasons.length === 2);
+      await second.stop();
+      expect(created).toEqual([]);
+      expect(skippedReasons).toEqual(['duplicate', 'duplicate']);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 30000);
+});
 describe('readWithRetry', () => {
   it('rejects for a missing file without retrying on ENOENT', async () => {
     const start = Date.now();

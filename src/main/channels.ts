@@ -10,6 +10,14 @@ export const IPC = {
   processPair: 'spice-rewind:process-pair',
   exportReport: 'spice-rewind:export-report',
   copyText: 'spice-rewind:copy-text',
+  getAiConfig: 'spice-rewind:get-ai-config',
+  setAiConfig: 'spice-rewind:set-ai-config',
+  aiReview: 'spice-rewind:ai-review',
+  setTitleBarColors: 'spice-rewind:set-title-bar-colors',
+  listProjects: 'spice-rewind:list-projects',
+  renameProject: 'spice-rewind:rename-project',
+  mergeProjects: 'spice-rewind:merge-projects',
+  splitVersion: 'spice-rewind:split-version',
   event: 'spice-rewind:event',
 } as const;
 

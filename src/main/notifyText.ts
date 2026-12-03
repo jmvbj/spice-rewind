@@ -15,8 +15,9 @@ export function notificationText(
   sourceName: string,
   prevSeq: number | null,
   changed: number | null,
+  projectName?: string,
 ): NotificationText {
-  const title = `SPICE Rewind \u2014 version #${seq}`;
+  const title = projectName ? `SPICE Rewind \u2014 ${projectName} \u00b7 version #${seq}` : `SPICE Rewind \u2014 version #${seq}`;
   if (prevSeq === null) return { title, body: `${sourceName}: first snapshot` };
   if (changed === null) return { title, body: `${sourceName}: changes vs #${prevSeq} unavailable` };
   return { title, body: `${sourceName}: ${changed} changed components vs #${prevSeq}` };

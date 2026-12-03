@@ -1,5 +1,5 @@
 // spicediff: two Netlist_Files or Canonical_SPICE files -> Diff_Report on stdout.
-import { diffModels, formatDiffReport, parseNetlist } from '../core/index';
+import { diffModels, formatDiffReport, identifyProject, matchProjects, parseNetlist } from '../core/index';
 import type { DiffMode, NetlistModel } from '../core/index';
 import { parseSpice } from '../core/parseSpice';
 import { readTextFile, runCli, writeStderr, writeStdout } from './io';
@@ -46,6 +46,12 @@ async function main(): Promise<number> {
   }
   const a = loadModel(files[0] as string);
   const b = loadModel(files[1] as string);
+  const ia = identifyProject(a);
+  const ib = identifyProject(b);
+  if (!matchProjects(ia, ib).same) {
+    writeStderr(`spicediff: the two files belong to different projects (${ia.primaryName} vs ${ib.primaryName}); refusing to compare them`);
+    return 1;
+  }
   const diff = diffModels(a, b, mode);
   if (!diff.ok) {
     writeStderr(`spicediff: ${diff.error.code}: ${diff.error.message}`);

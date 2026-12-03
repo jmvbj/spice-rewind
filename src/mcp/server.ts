@@ -11,6 +11,7 @@ import type { NetlistModel } from '../core/index';
 import { parseSpice } from '../core/parseSpice';
 import { DEFAULT_RULES } from '../core/rules';
 import { SnapshotStore, STORE_DIR_NAME } from '../node/snapshotStore';
+import type { ProjectInfo } from '../node/snapshotStore';
 
 export const FOLDER_ENV = 'SPICE_REWIND_FOLDER';
 
@@ -53,6 +54,11 @@ const folderField = z
   .optional()
   .describe(`Watched folder containing the .spicerewind snapshot store. Defaults to the server's configured folder.`);
 
+const projectField = z
+  .string()
+  .optional()
+  .describe('Project id or name (see list_projects). Defaults to the project of the latest snapshot. Versions of different projects are never compared.');
+
 export function createServer(defaultFolder?: string): McpServer {
   const server = new McpServer({ name: 'spice-rewind', version: '0.1.0' });
 
@@ -74,23 +80,80 @@ export function createServer(defaultFolder?: string): McpServer {
     return fail(`Unknown sequence number ${seq}. Available sequence numbers: ${available}`);
   }
 
+  function describeProjects(store: SnapshotStore): string {
+    return store
+      .listProjects()
+      .map((p) => `${p.id} "${p.name}" (${p.versionCount} versions, latest #${p.latestSeq})`)
+      .join('; ');
+  }
+
+  /** Finds a project by id or (case-insensitive) name. */
+  function findProject(store: SnapshotStore, ref: string): ProjectInfo | undefined {
+    const list = store.listProjects();
+    return list.find((p) => p.id === ref) ?? list.find((p) => p.name.toLowerCase() === ref.toLowerCase());
+  }
+
+  /**
+   * Which project a call is about: the given project, else the project of the given snapshot, else the project
+   * of the latest snapshot.
+   */
+  function scopeOf(store: SnapshotStore, projectRef?: string, seq?: number): { projectId: string } | { error: ToolResult } {
+    if (projectRef) {
+      const p = findProject(store, projectRef);
+      if (!p) return { error: fail(`Unknown project "${projectRef}". Available projects: ${describeProjects(store)}`) };
+      return { projectId: p.id };
+    }
+    const meta = seq === undefined ? store.latestMeta() : store.listVersions().find((m) => m.seq === seq);
+    if (!meta) return { error: seq === undefined ? fail('No snapshots exist.') : unknownSeq(store, seq) };
+    return { projectId: meta.projectId };
+  }
+
+  server.registerTool(
+    'list_projects',
+    {
+      title: 'List projects',
+      description:
+        'Lists the projects in the snapshot store. A project is one design, identified by its main chip; snapshots are grouped by project.',
+      inputSchema: { folder: folderField },
+    },
+    async ({ folder }): Promise<ToolResult> => {
+      try {
+        const opened = await openStore(folder);
+        if ('error' in opened) return opened.error;
+        const lines = opened.store
+          .listProjects()
+          .map((p) => `${p.id}\t${p.name}\t${p.versionCount} versions\tlatest snapshot #${p.latestSeq} (${p.latestTimestamp})`);
+        return ok(lines.join('\n'));
+      } catch (e) {
+        return fail(errMsg(e));
+      }
+    },
+  );
+
   server.registerTool(
     'get_latest_spice',
     {
       title: 'Get latest Canonical_SPICE',
       description:
-        'Returns the Canonical_SPICE text of the latest snapshot in the store, or of a netlist file when `file` is given.',
+        'Returns the Canonical_SPICE text of the latest snapshot in the store (of one project when `project` is given), or of a netlist file when `file` is given.',
       inputSchema: {
         folder: folderField,
+        project: projectField,
         file: z.string().optional().describe('Path to a netlist (.net) file to convert directly, bypassing the snapshot store.'),
       },
     },
-    async ({ folder, file }): Promise<ToolResult> => {
+    async ({ folder, project, file }): Promise<ToolResult> => {
       try {
         if (file) return ok(loadModelFromFile(file).spice);
         const opened = await openStore(folder);
         if ('error' in opened) return opened.error;
-        const snap = await opened.store.latest();
+        let projectId: string | undefined;
+        if (project) {
+          const scope = scopeOf(opened.store, project);
+          if ('error' in scope) return scope.error;
+          projectId = scope.projectId;
+        }
+        const snap = await opened.store.latest(projectId);
         if (!snap) return fail(`Latest snapshot could not be read from ${opened.store.dir}`);
         return ok(snap.spice);
       } catch (e) {
@@ -104,37 +167,47 @@ export function createServer(defaultFolder?: string): McpServer {
     {
       title: 'Get Diff_Report',
       description:
-        'Returns the connectivity Diff_Report between two snapshots. Defaults to the previous snapshot versus the latest.',
+        'Returns the connectivity Diff_Report between two snapshots of the SAME project. Defaults to the previous snapshot versus the latest one of the latest snapshot\'s project.',
       inputSchema: {
         folder: folderField,
+        project: projectField,
         from: z.number().int().optional().describe('Older snapshot sequence number.'),
         to: z.number().int().optional().describe('Newer snapshot sequence number.'),
         mode: z.enum(['designator', 'topology']).optional().describe('Diff mode (default designator).'),
       },
     },
-    async ({ folder, from, to, mode }): Promise<ToolResult> => {
+    async ({ folder, project, from, to, mode }): Promise<ToolResult> => {
       try {
         const opened = await openStore(folder);
         if ('error' in opened) return opened.error;
         const { store } = opened;
-        const seqs = store.listVersions().map((m) => m.seq);
+        const scope = scopeOf(store, project, project ? undefined : to);
+        if ('error' in scope) return scope.error;
+        const seqs = store.listVersions(scope.projectId).map((m) => m.seq);
         const toSeq = to ?? seqs[seqs.length - 1];
-        if (toSeq === undefined || !seqs.includes(toSeq)) return unknownSeq(store, toSeq ?? -1);
+        if (toSeq === undefined || !seqs.includes(toSeq)) {
+          return to !== undefined && store.listVersions().some((m) => m.seq === to)
+            ? fail(`Snapshot ${to} does not belong to the selected project; versions of different projects cannot be compared.`)
+            : unknownSeq(store, toSeq ?? -1);
+        }
         let fromSeq = from;
         if (fromSeq === undefined) {
           const idx = seqs.indexOf(toSeq);
           fromSeq = idx > 0 ? seqs[idx - 1] : undefined;
           if (fromSeq === undefined) {
-            return fail(`At least two snapshots are needed to diff; snapshot ${toSeq} has no earlier version. Available sequence numbers: ${seqs.join(', ')}`);
+            return fail(`At least two snapshots of one project are needed to diff; snapshot ${toSeq} has no earlier version in its project. Available sequence numbers in this project: ${seqs.join(', ')}`);
           }
-        } else if (!seqs.includes(fromSeq)) {
+        } else if (!store.listVersions().some((m) => m.seq === fromSeq)) {
           return unknownSeq(store, fromSeq);
+        } else if (!seqs.includes(fromSeq)) {
+          return fail(`Snapshots ${fromSeq} and ${toSeq} belong to different projects; versions of different projects cannot be compared.`);
         }
         const [a, b] = await Promise.all([store.getVersion(fromSeq), store.getVersion(toSeq)]);
         if (!a || !b) return fail(`Snapshot ${!a ? fromSeq : toSeq} could not be read from ${store.dir}`);
         const diff = diffModels(a.model, b.model, mode ?? 'designator');
         if (!diff.ok) return fail(`${diff.error.code}: ${diff.error.message}`);
-        const header = `# diff ${fromSeq} (${a.sourceName}) -> ${toSeq} (${b.sourceName}), mode: ${mode ?? 'designator'}\n`;
+        const name = store.getProject(scope.projectId)?.name ?? scope.projectId;
+        const header = `# project ${name}: diff ${fromSeq} (${a.sourceName}) -> ${toSeq} (${b.sourceName}), mode: ${mode ?? 'designator'}\n`;
         return ok(header + formatDiffReport(diff.value));
       } catch (e) {
         return fail(errMsg(e));
@@ -150,15 +223,16 @@ export function createServer(defaultFolder?: string): McpServer {
         'Runs the local hardware audit rules on the latest snapshot (or `seq`, or a netlist `file`) and returns the findings.',
       inputSchema: {
         folder: folderField,
-        seq: z.number().int().optional().describe('Snapshot sequence number (default latest).'),
+        project: projectField,
+        seq: z.number().int().optional().describe('Snapshot sequence number (default: latest of the project).'),
         changedNetsOnly: z
           .boolean()
           .optional()
-          .describe('Keep only findings on nets touched by the diff against the previous snapshot.'),
+          .describe('Keep only findings on nets touched by the diff against the previous snapshot of the same project.'),
         file: z.string().optional().describe('Path to a netlist (.net) file to audit directly, bypassing the snapshot store.'),
       },
     },
-    async ({ folder, seq, changedNetsOnly, file }): Promise<ToolResult> => {
+    async ({ folder, project, seq, changedNetsOnly, file }): Promise<ToolResult> => {
       try {
         if (file) {
           const { model } = loadModelFromFile(file);
@@ -167,9 +241,15 @@ export function createServer(defaultFolder?: string): McpServer {
         const opened = await openStore(folder);
         if ('error' in opened) return opened.error;
         const { store } = opened;
-        const seqs = store.listVersions().map((m) => m.seq);
+        const scope = scopeOf(store, project, project ? undefined : seq);
+        if ('error' in scope) return scope.error;
+        const seqs = store.listVersions(scope.projectId).map((m) => m.seq);
         const target = seq ?? seqs[seqs.length - 1];
-        if (target === undefined || !seqs.includes(target)) return unknownSeq(store, target ?? -1);
+        if (target === undefined || !seqs.includes(target)) {
+          return seq !== undefined && store.listVersions().some((m) => m.seq === seq)
+            ? fail(`Snapshot ${seq} does not belong to the selected project.`)
+            : unknownSeq(store, target ?? -1);
+        }
         const snap = await store.getVersion(target);
         if (!snap) return fail(`Snapshot ${target} could not be read from ${store.dir}`);
         let changed: Set<string> | undefined;
@@ -191,7 +271,6 @@ export function createServer(defaultFolder?: string): McpServer {
 
   return server;
 }
-
 /** Folder from the first non-flag CLI argument, else undefined (env / cwd are resolved per call). */
 function folderFromArgs(argv: string[]): string | undefined {
   return argv.find((a) => !a.startsWith('-'));

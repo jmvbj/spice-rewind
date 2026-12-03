@@ -11,10 +11,18 @@ const api: SpiceRewindApi = {
   startWatching: (folder) => ipcRenderer.invoke(IPC.startWatching, folder),
   stopWatching: () => ipcRenderer.invoke(IPC.stopWatching),
   listVersions: () => ipcRenderer.invoke(IPC.listVersions),
+  listProjects: () => ipcRenderer.invoke(IPC.listProjects),
+  renameProject: (projectId, name) => ipcRenderer.invoke(IPC.renameProject, projectId, name),
+  mergeProjects: (fromId, intoId) => ipcRenderer.invoke(IPC.mergeProjects, fromId, intoId),
+  splitVersion: (seq) => ipcRenderer.invoke(IPC.splitVersion, seq),
   getVersion: (seq) => ipcRenderer.invoke(IPC.getVersion, seq),
   processPair: (req) => ipcRenderer.invoke(IPC.processPair, req),
   exportReport: (markdown, suggestedName) => ipcRenderer.invoke(IPC.exportReport, markdown, suggestedName),
   copyText: (text) => ipcRenderer.invoke(IPC.copyText, text),
+  getAiConfig: () => ipcRenderer.invoke(IPC.getAiConfig),
+  setAiConfig: (patch) => ipcRenderer.invoke(IPC.setAiConfig, patch),
+  aiReview: (pack, lang) => ipcRenderer.invoke(IPC.aiReview, pack, lang),
+  setTitleBarColors: (background, foreground) => ipcRenderer.invoke(IPC.setTitleBarColors, background, foreground),
   onEvent: (listener) => {
     const handler = (_e: IpcRendererEvent, event: WatchEvent) => listener(event);
     ipcRenderer.on(IPC.event, handler);
