@@ -30,3 +30,20 @@ describe("rules predicates", () => {
     expect(DEFAULT_RULES.pullupMaxOhms).toBe(10000);
   });
 });
+
+import { formatRulesText } from "../../src/core/rules";
+describe("formatRulesText", () => {
+  it("lists the default thresholds and power nets deterministically", () => {
+    const t = formatRulesText(DEFAULT_RULES);
+    expect(t).toContain("+3.3V, +5V, VBUS, BAT, VCC, VDD, LDO*, DVDD");
+    expect(t).toContain("1000..10000 ohm");
+    expect(t).toContain("Minimum decoupling capacitors per power net: 1");
+    expect(formatRulesText(DEFAULT_RULES)).toBe(t);
+  });
+  it("reflects custom tables and handles empty patterns", () => {
+    const t = formatRulesText({ powerNetPatterns: [], pullupMinOhms: 2200, pullupMaxOhms: 4700, minDecoupling: 3 });
+    expect(t).toContain("Power nets: (none)");
+    expect(t).toContain("2200..4700 ohm");
+    expect(t).toContain("per power net: 3");
+  });
+});

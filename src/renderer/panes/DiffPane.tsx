@@ -1,0 +1,82 @@
+import { STRINGS as S } from "../i18n/strings";
+import { isDiffEmpty, type ComponentRef, type DiffMode, type DiffReport } from "../../core";
+import type { WorkbenchView } from "../state/workbench";
+import { Pane } from "./Pane";
+
+type Kind = "added" | "removed" | "rewired";
+
+const MARK: Record<Kind, string> = { added: "+", removed: "-", rewired: "~" };
+
+function describe(c: ComponentRef): string {
+  return [c.designator, c.partType, c.footprint, c.value ?? ""].filter((s) => s !== "").join(" ");
+}
+
+function toLines(r: DiffReport): { kind: Kind; text: string }[] {
+  const out: { kind: Kind; text: string }[] = [];
+  for (const c of r.added) out.push({ kind: "added", text: `+ ${describe(c)}` });
+  for (const c of r.removed) out.push({ kind: "removed", text: `- ${describe(c)}` });
+  for (const w of r.rewired) out.push({ kind: "rewired", text: `~ ${w.text}` });
+  for (const c of r.changed) {
+    out.push({ kind: "rewired", text: `~ ${c.designator} ${c.field}: ${c.from} -> ${c.to}` });
+  }
+  return out;
+}
+
+export function DiffPane({
+  view,
+  onModeChange,
+}: {
+  view: WorkbenchView;
+  onModeChange: (mode: DiffMode) => void;
+}) {
+  const { diff, diffError } = view;
+  return (
+    <Pane id="diff" title={S.diff.title}>
+      <div className="seg" role="radiogroup" aria-label={S.diff.mode}>
+        {(["designator", "topology"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={view.diffMode === m}
+            className={`seg-btn${view.diffMode === m ? " seg-on" : ""}`}
+            onClick={() => onModeChange(m)}
+          >
+            {m === "designator" ? S.diff.modeDesignator : S.diff.modeTopology}
+          </button>
+        ))}
+      </div>
+      <ul className="legend" aria-label="Legend">
+        {(["added", "removed", "rewired"] as const).map((k) => (
+          <li key={k} className={`diff-${k}`}>
+            {MARK[k]} {S.diff[k]}
+          </li>
+        ))}
+        <li className="diff-rewired">~ {S.diff.changed}</li>
+      </ul>
+      {diffError && (
+        <p className="parse-error" role="alert">
+          <span className="badge badge-error">{S.severity.error}</span> [{diffError.code}]{" "}
+          {diffError.message}
+        </p>
+      )}
+      {!diff && !diffError && <p className="dim">{S.diff.empty}</p>}
+      {diff && (
+        <pre className="code" aria-label="Diff report">
+          {isDiffEmpty(diff) ? (
+            <span className="line dim">{S.diff.noDifferences}</span>
+          ) : (
+            toLines(diff).map((l, i) => (
+              <span key={i} className={`line diff-${l.kind}`}>
+                {l.text}
+              </span>
+            ))
+          )}
+          {diff.touchedNets.length > 0 && (
+            <span className="line dim"># nets touched: {diff.touchedNets.join(", ")}</span>
+          )}
+        </pre>
+      )}
+    </Pane>
+  );
+}

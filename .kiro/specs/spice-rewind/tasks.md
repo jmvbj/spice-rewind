@@ -150,7 +150,7 @@ Environment notes (Windows PowerShell):
     - In `test/unit/cli.test.ts` run each tool against `samples/` and verify stdout content, stderr and exit codes, and a pipe `eda2spice | spiceaudit`.
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7_
 
-- [-] 9. Checkpoint - Core engine and CLI demoable
+- [x] 9. Checkpoint - Core engine and CLI demoable
   - Ensure all tests pass, ask the user if questions arise.
 
 - [x] 10. Performance test
@@ -159,16 +159,16 @@ Environment notes (Windows PowerShell):
     - _Requirements: 16.1, 17.7_
 
 - [ ] 11. Web demo (React UI, amber CRT)
-  - [~] 11.1 Build the three-pane shell and CRT styling
+  - [x] 11.1 Build the three-pane shell and CRT styling
     - Create `src/web/index.html`, `src/web/main.tsx`, `src/renderer/App.tsx`, `src/renderer/panes/` (timeline left, diff center, SPICE/audit/AI pack right) and `src/renderer/styles/crt.css`: monospace amber-on-dark, scanline overlay, text glow, a "reduced effects" toggle, distinct colors for error, warn, info and for added, removed, rewired lines.
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6_
-  - [~] 11.2 Wire file drop to the core
+  - [x] 11.2 Wire file drop to the core
     - In `src/web/` accept two dropped netlist files, run `parseNetlist`, `generateSpice`, `diffModels` and `audit` in the browser with no network calls, and render the Diff_Report, Canonical_SPICE and findings. Show errors from `Result` values in the UI.
     - _Requirements: 13.1, 13.2, 15.1_
-  - [~] 11.3 Add bundled samples and the AI pack button
+  - [x] 11.3 Add bundled samples and the AI pack button
     - Bundle `samples/` into `src/web/samples/`, add a "Load samples" control, and add "Copy AI review pack" using the browser clipboard API, showing the character count on success and a selectable text area plus error message on failure.
     - _Requirements: 13.3, 8.1, 8.3, 8.4, 8.6_
-  - [~] 11.4 Add diff mode and changed-nets-only controls
+  - [-] 11.4 Add diff mode and changed-nets-only controls
     - Add a Designator/Topology mode toggle and a "changed nets only" audit toggle that passes `touchedNets` to `audit`.
     - _Requirements: 6.1, 6.2, 6.11, 7.10_
   - [ ]* 11.5 Write UI smoke tests

@@ -1,0 +1,66 @@
+﻿import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  buildReviewPack,
+  computeView,
+  INITIAL_WORKBENCH,
+  summarizeFindings,
+  workbenchReducer,
+  type WorkbenchState,
+} from "../../src/renderer/state/workbench";
+
+const read = (n: string) => readFileSync(`src/web/samples/${n}`, "utf8");
+const loaded: WorkbenchState = workbenchReducer(INITIAL_WORKBENCH, {
+  type: "dropFiles",
+  files: [
+    { name: "versionA.net", text: read("versionA.net") },
+    { name: "versionB.net", text: read("versionB.net") },
+  ],
+});
+
+describe("workbench diff mode and changed-nets filter", () => {
+  it("defaults to designator mode, filter off", () => {
+    const v = computeView(loaded);
+    expect(v.diffMode).toBe("designator");
+    expect(v.changedNetsOnly).toBe(false);
+  });
+
+  it("switches diff mode through the reducer and recomputes the diff", () => {
+    const s = workbenchReducer(loaded, { type: "setDiffMode", mode: "topology" });
+    expect(s.old).toBe(loaded.old);
+    const v = computeView(s);
+    expect(v.diffMode).toBe("topology");
+    expect(v.diff).not.toBeNull();
+    expect(buildReviewPack(v)).toContain("=== DIFF REPORT (mode: topology) ===");
+  });
+
+  it("changed-nets-only keeps IO1 pull-up error and drops IO2 floating warning", () => {
+    const all = computeView(loaded).findings;
+    expect(all.some((f) => f.ruleId === "floating-pin" && f.nets.includes("IO2"))).toBe(true);
+
+    const v = computeView(workbenchReducer(loaded, { type: "setChangedNetsOnly", value: true }));
+    expect(v.changedNetsOnly).toBe(true);
+    expect(
+      v.findings.some(
+        (f) => f.ruleId === "missing-i2c-pullup" && f.severity === "error" && f.nets.includes("IO1"),
+      ),
+    ).toBe(true);
+    expect(v.findings.some((f) => f.nets.includes("IO2"))).toBe(false);
+    expect(buildReviewPack(v)).toContain("=== AUDIT FINDINGS (changed nets only) ===");
+    expect(summarizeFindings(v.findings).error).toBeGreaterThanOrEqual(1);
+  });
+
+  it("filter has no effect without a diff", () => {
+    const s = workbenchReducer(INITIAL_WORKBENCH, { type: "setChangedNetsOnly", value: true });
+    const one = workbenchReducer(s, {
+      type: "setFile",
+      slot: "new",
+      file: { name: "versionB.net", text: read("versionB.net") },
+    });
+    const v = computeView(one);
+    expect(v.diff).toBeNull();
+    expect(v.changedNetsOnly).toBe(false);
+    expect(v.findings.some((f) => f.nets.includes("IO2"))).toBe(true);
+  });
+});
+
