@@ -126,3 +126,30 @@ export function renameDesignators(model: NetlistModel, offset: number): { model:
 }
 
 export const pinKey = (p: Pin): string => `${p.designator}\u0000${p.pinId}`;
+
+/**
+ * A later revision of `model`: some components removed, some values changed, some pins moved to another net.
+ * Deterministic for a given seed, so two revisions of one design really overlap.
+ */
+export function mutateModel(model: NetlistModel, seed: readonly number[]): NetlistModel {
+  const at = (i: number): number => Math.abs(seed[i % Math.max(seed.length, 1)] ?? 0);
+  const keep = model.components.filter((_, i) => at(i) % 5 !== 0);
+  const keepSet = new Set(keep.map((c) => c.designator));
+  const components = keep.map((c, i) => {
+    if (at(i + 3) % 7 !== 0) return c;
+    return { ...c, value: `${c.value ?? 'v'}x`, properties: { ...c.properties, Value: `${c.value ?? 'v'}x` } };
+  });
+  const names = model.nets.map((n) => n.name);
+  const buckets = new Map<string, Pin[]>(names.map((n) => [n, []]));
+  let k = 0;
+  for (const n of model.nets) {
+    for (const p of n.pins) {
+      if (!keepSet.has(p.designator)) continue;
+      const moved = at(k++) % 4 === 0;
+      const target = moved ? (names[at(k) % names.length] as string) : n.name;
+      buckets.get(target)?.push({ ...p });
+    }
+  }
+  const nets = names.map((name) => ({ name, pins: buckets.get(name) ?? [] })).filter((n) => n.pins.length > 0);
+  return { ...model, components, nets };
+}
