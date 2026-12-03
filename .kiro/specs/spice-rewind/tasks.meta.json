@@ -1,0 +1,383 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Scaffold the project": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263462423
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263474418
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796266195020
+      }
+    ],
+    "1.2 Add LICENSE, .gitignore and sample netlists": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263462555
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796266200094
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796266281400
+      }
+    ],
+    "1.3 Write steering files": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263462655
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796266200333
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796266281474
+      }
+    ],
+    "1.4 Initialize git and make the first commit": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263462751
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796266286083
+      }
+    ],
+    "2.1 Create shared core types and utilities": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263462805
+      }
+    ],
+    "2.2 Implement the format detector": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263462863
+      }
+    ],
+    "2.3 Implement the Protel parser": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263462909
+      }
+    ],
+    "2.4 Add sample-file parse tests": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263462952
+      }
+    ],
+    "3.1 Implement the KiCad parser": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463027
+      }
+    ],
+    "3.2 Implement the parse entry point": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463082
+      }
+    ],
+    "4.1 Implement the SPICE generator": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463131
+      }
+    ],
+    "4.2 Create the shared fast-check arbitrary": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463182
+      }
+    ],
+    "4.7 Implement the Canonical_SPICE reader": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463232
+      }
+    ],
+    "5.1 Implement the diff engine": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463292
+      }
+    ],
+    "5.2 Add sample diff test for IO1 and R13": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463347
+      }
+    ],
+    "6.1 Implement connectivity and value rules": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463399
+      }
+    ],
+    "6.2 Implement power and bus rules": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463447
+      }
+    ],
+    "6.3 Implement changed-nets filter and sorting": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463497
+      }
+    ],
+    "7.1 Implement the AI pack builder": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463542
+      }
+    ],
+    "8.1 Implement `eda2spice`": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463592
+      }
+    ],
+    "8.2 Implement `spicediff`": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463642
+      }
+    ],
+    "8.3 Implement `spiceaudit`": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463699
+      }
+    ],
+    "9. Checkpoint - Core engine and CLI demoable": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463755
+      }
+    ],
+    "10.1 Add the 4500-line performance test": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463802
+      }
+    ],
+    "11.1 Build the three-pane shell and CRT styling": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463858
+      }
+    ],
+    "11.2 Wire file drop to the core": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463907
+      }
+    ],
+    "11.3 Add bundled samples and the AI pack button": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263463962
+      }
+    ],
+    "11.4 Add diff mode and changed-nets-only controls": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464020
+      }
+    ],
+    "12. Checkpoint - Web demo works end to end": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464074
+      }
+    ],
+    "13.1 Implement the snapshot store": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464121
+      }
+    ],
+    "13.2 Implement the folder watcher": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464178
+      }
+    ],
+    "13.3 Implement the worker thread": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464233
+      }
+    ],
+    "13.4 Implement Electron main process and preload": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464282
+      }
+    ],
+    "13.5 Connect the renderer to the Version_Timeline": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464331
+      }
+    ],
+    "13.6 Add Review_Report export and desktop clipboard handling": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464385
+      }
+    ],
+    "14.1 Implement the MCP server": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464432
+      }
+    ],
+    "14.2 Add the Kiro save hook": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464489
+      }
+    ],
+    "14.3 Register the MCP server for Kiro": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464543
+      }
+    ],
+    "15. Checkpoint - Desktop app, MCP and hook work": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464590
+      }
+    ],
+    "16.1 Implement the ASCII view builder": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464644
+      }
+    ],
+    "16.3 Wire the ASCII view into the UI and outputs": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464691
+      }
+    ],
+    "17.1 Add the i18n layer": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464748
+      }
+    ],
+    "17.2 Persist the language and apply it to web and desktop": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464845
+      }
+    ],
+    "18.1 Add new-version notification and CRT beep": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464891
+      }
+    ],
+    "19.1 Configure the portable Windows executable": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464941
+      }
+    ],
+    "19.2 Configure the static web build for GitHub Pages": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263464989
+      }
+    ],
+    "20.1 Write the README": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263465033
+      }
+    ],
+    "20.2 Add GitHub Pages deploy and Release automation": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263465081
+      }
+    ],
+    "20.3 Write the demo video script and Devpost text": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796263465131
+      }
+    ]
+  }
+}

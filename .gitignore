@@ -1,0 +1,9 @@
+node_modules
+dist
+release
+.spicerewind
+# Private chat exports (not for publication)
+分支*Kiro*黑客松.*
+# Originals; identical copies live in samples/
+Netlist_Schematic1_2026-12-03.net
+Netlist_Schematic1_2026-12-03*1*.net
