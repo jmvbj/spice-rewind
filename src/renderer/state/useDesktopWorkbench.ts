@@ -5,6 +5,7 @@ import { computeAscii, type DiffMode, type SlotParse, type WorkbenchView } from 
 import {
   INITIAL_TIMELINE,
   countChanges,
+  previousInProject,
   timelineReducer,
   type TimelineState,
 } from "./timeline";
@@ -21,11 +22,20 @@ export interface DesktopWorkbench {
   busy: boolean;
   chooseAndWatch: () => Promise<void>;
   stop: () => Promise<void>;
-  select: (seq: number, as: "new" | "old") => void;
+  /** Selects a version; it is compared with the previous version of the same project. */
+  select: (seq: number) => void;
+  /** On: pick any two versions of one project to compare. Off: compare a version with its predecessor. */
+  setPairMode: (value: boolean) => void;
   dismissNotice: (id: number) => void;
   setDiffMode: (mode: DiffMode) => void;
   setChangedNetsOnly: (value: boolean) => void;
   selectAscii: (selection: AsciiSelection | null) => void;
+  /** An empty name restores the automatic project name. */
+  renameProject: (projectId: string, name: string) => Promise<void>;
+  /** Moves all versions of romId into intoId. */
+  mergeProjects: (fromId: string, intoId: string) => Promise<void>;
+  /** Moves one version into a new project of its own. */
+  splitVersion: (seq: number) => Promise<void>;
 }
 
 const EMPTY_VIEW = (diffMode: DiffMode): WorkbenchView => ({
@@ -42,6 +52,7 @@ const EMPTY_VIEW = (diffMode: DiffMode): WorkbenchView => ({
   asciiView: null,
   asciiError: null,
   asciiOptions: [],
+  projectMismatch: null,
 });
 
 function slot(s: Snapshot | null | undefined): SlotParse | null {
@@ -75,7 +86,7 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
       setFolder(r.value.folder);
       setStatus("watching");
       setError(null);
-      dispatch({ type: "loaded", versions: r.value.versions });
+      dispatch({ type: "loaded", versions: r.value.versions, projects: r.value.projects });
     },
     [api],
   );
@@ -85,7 +96,17 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
     let alive = true;
     const off = api.onEvent((ev) => {
       if (!alive) return;
-      if (ev.type === "version") dispatch({ type: "versionAdded", meta: ev.meta });
+      if (ev.type === "version") {
+        dispatch({ type: "versionAdded", meta: ev.meta });
+        // A new version may have created or updated a project.
+        void api
+          .listProjects()
+          .then((r) => {
+            if (alive && r.ok) dispatch({ type: "setProjects", projects: r.value });
+            else if (!r.ok) console.error("listProjects failed:", r.error);
+          })
+          .catch((e: unknown) => console.error("listProjects failed:", e));
+      }
       else if (ev.type === "skipped") {
         if (ev.reason === "parse-error") {
           dispatch({ type: "skipped", filePath: ev.filePath, error: ev.error });
@@ -168,8 +189,7 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
         });
         const n = countChanges(pr.value.diff);
         if (n !== null && oldSeq !== null) {
-          const prev = timeline.versions.filter((v) => v.seq < newSeq).reduce((m, v) => Math.max(m, v.seq), -1);
-          if (prev === oldSeq) dispatch({ type: "recordChanges", seq: newSeq, count: n });
+          if (previousInProject(timeline.versions, newSeq) === oldSeq) dispatch({ type: "recordChanges", seq: newSeq, count: n });
         }
       } catch (e) {
         console.error("processPair failed", e);
@@ -207,6 +227,7 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
       diffMode,
       changedNetsOnly: changedNetsOnly && r.diff !== null,
       ...computeAscii(newSlot?.model ?? null, explicit, r.diff, r.findings),
+      projectMismatch: null,
     };
   }, [pair, newSeq, diffMode, changedNetsOnly, asciiExplicit]);
 
@@ -216,10 +237,35 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
     [newSeq],
   );
 
-  const select = useCallback(
-    (seq: number, as: "new" | "old") => dispatch({ type: as === "new" ? "selectNew" : "selectOld", seq }),
-    [],
+  /** Reloads versions and projects after an edit and keeps the selection where possible. */
+  const refreshProjects = useCallback(async (): Promise<void> => {
+    const [vs, ps] = await Promise.all([api.listVersions(), api.listProjects()]);
+    if (!vs.ok) throw new Error(vs.error);
+    if (!ps.ok) throw new Error(ps.error);
+    dispatch({ type: "projectsChanged", versions: vs.value, projects: ps.value });
+  }, [api]);
+
+  const editProjects = useCallback(
+    async (action: () => Promise<{ ok: true } | { ok: false; error: string }>): Promise<void> => {
+      try {
+        const r = await action();
+        if (!r.ok) throw new Error(r.error);
+        await refreshProjects();
+        setError(null);
+      } catch (e) {
+        console.error("Project edit failed", e);
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    },
+    [refreshProjects],
   );
+
+  const renameProject = useCallback((id: string, name: string) => editProjects(() => api.renameProject(id, name)), [api, editProjects]);
+  const mergeProjects = useCallback((from: string, into: string) => editProjects(() => api.mergeProjects(from, into)), [api, editProjects]);
+  const splitVersion = useCallback((seq: number) => editProjects(() => api.splitVersion(seq)), [api, editProjects]);
+
+  const select = useCallback((seq: number) => dispatch({ type: "select", seq }), []);
+  const setPairMode = useCallback((value: boolean) => dispatch({ type: "setPairMode", value }), []);
   const dismissNotice = useCallback((id: number) => dispatch({ type: "dismissNotice", id }), []);
 
   return {
@@ -232,9 +278,13 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
     chooseAndWatch,
     stop,
     select,
+    setPairMode,
     dismissNotice,
     setDiffMode,
     setChangedNetsOnly,
     selectAscii,
+    renameProject,
+    mergeProjects,
+    splitVersion,
   };
 }

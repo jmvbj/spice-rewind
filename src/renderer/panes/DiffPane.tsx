@@ -77,7 +77,13 @@ export function DiffPane({
           {diffError.message}
         </p>
       )}
-      {!diff && !diffError && <p className="dim">{S.diff.empty}</p>}
+      {view.projectMismatch && (
+        <p className="parse-error" role="alert">
+          <span className="badge badge-error">{S.severity.error}</span>{" "}
+          {S.diff.differentProjects.replace("{old}", view.projectMismatch.oldName).replace("{new}", view.projectMismatch.newName)}
+        </p>
+      )}
+      {!diff && !diffError && !view.projectMismatch && <p className="dim">{S.diff.empty}</p>}
       {diff && (
         <pre className="code" aria-label="Diff report">
           {isDiffEmpty(diff) ? (

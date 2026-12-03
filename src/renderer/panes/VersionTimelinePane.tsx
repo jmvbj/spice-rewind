@@ -1,11 +1,147 @@
+import { useState } from "react";
 import { useStrings } from "../i18n";
-import { formatTime } from "../state/timeline";
+import { formatDateTime, type ProjectMeta, type VersionMeta } from "../state/timeline";
 import type { DesktopWorkbench } from "../state/useDesktopWorkbench";
 import { Pane } from "./Pane";
+
+function VersionRow({ v, wb, canSplit }: { v: VersionMeta; wb: DesktopWorkbench; canSplit: boolean }) {
+  const S = useStrings();
+  const t = wb.timeline;
+  const selected = v.seq === t.newSeq;
+  const isOld = t.pairMode && v.seq === t.oldSeq;
+  const delta = t.changes[v.seq];
+  return (
+    <li className={`vt-row${selected ? " vt-new" : ""}${isOld ? " vt-old" : ""}${t.flashSeq === v.seq ? " vt-flash" : ""}`}>
+      <button
+        type="button"
+        className="vt-select"
+        aria-pressed={selected || isOld}
+        title={v.sourceName}
+        onClick={() => wb.select(v.seq)}
+      >
+        <span className="vt-seq">{formatDateTime(v.timestamp)}</span>
+        <span className="dim">
+          {" "}
+          {v.componentCount} {S.right.components} · {v.netCount} {S.right.nets}
+          {delta !== undefined && ` · Δ ${delta} ${S.desktop.changes}`}
+        </span>
+      </button>
+      {canSplit && (
+        <button
+          type="button"
+          className="btn"
+          title={S.projects.splitHint}
+          onClick={() => {
+            if (window.confirm(S.projects.splitConfirm)) void wb.splitVersion(v.seq);
+          }}
+        >
+          {S.projects.split}
+        </button>
+      )}
+    </li>
+  );
+}
+function ProjectGroup({
+  project,
+  versions,
+  others,
+  wb,
+  open,
+  onToggle,
+}: {
+  project: ProjectMeta;
+  versions: VersionMeta[];
+  others: ProjectMeta[];
+  wb: DesktopWorkbench;
+  open: boolean;
+  onToggle: (open: boolean) => void;
+}) {
+  const S = useStrings();
+  const [editing, setEditing] = useState<string | null>(null);
+  const commit = () => {
+    if (editing !== null) void wb.renameProject(project.id, editing);
+    setEditing(null);
+  };
+  return (
+    <li className="vt-project">
+      <details open={open} onToggle={(e) => onToggle((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary>
+          <strong>{project.name}</strong>{" "}
+          <span className="dim">
+            {project.versionCount} {S.projects.versionsCount}
+          </span>
+        </summary>
+        <div className="actions">
+          {editing === null ? (
+            <button type="button" className="btn" onClick={() => setEditing(project.name)}>
+              {S.projects.rename}
+            </button>
+          ) : (
+            <>
+              <input
+                type="text"
+                className="ascii-input"
+                value={editing}
+                placeholder={S.projects.namePlaceholder}
+                aria-label={S.projects.rename}
+                autoFocus
+                onChange={(e) => setEditing(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commit();
+                  if (e.key === "Escape") setEditing(null);
+                }}
+              />
+              <button type="button" className="btn" onClick={commit}>
+                {S.projects.save}
+              </button>
+              <button type="button" className="btn" onClick={() => setEditing(null)}>
+                {S.projects.cancel}
+              </button>
+            </>
+          )}
+          {others.length > 0 && (
+            <select
+              className="vt-select-merge"
+              aria-label={S.projects.mergeInto}
+              value=""
+              onChange={(e) => {
+                const target = others.find((o) => o.id === e.target.value);
+                if (target && window.confirm(S.projects.mergeConfirm.replace("{from}", project.name).replace("{into}", target.name))) {
+                  void wb.mergeProjects(project.id, target.id);
+                }
+              }}
+            >
+              <option value="">{S.projects.mergeInto}</option>
+              {others.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        <ul className="vt-list" aria-label={project.name}>
+          {versions.map((v) => (
+            <VersionRow key={v.seq} v={v} wb={wb} canSplit={versions.length > 1} />
+          ))}
+        </ul>
+      </details>
+    </li>
+  );
+}
 
 export function VersionTimelinePane({ wb }: { wb: DesktopWorkbench }) {
   const S = useStrings();
   const { timeline: t } = wb;
+  const [manual, setManual] = useState<Record<string, boolean>>({});
+  const activeProject = t.versions.find((v) => v.seq === t.newSeq)?.projectId;
+  // Versions without a project (never produced by the desktop store) share one implicit group.
+  const projects: ProjectMeta[] =
+    t.projects.length > 0
+      ? t.projects
+      : t.versions.length > 0
+        ? [{ id: "", name: "-", nameLocked: false, versionCount: t.versions.length, latestSeq: t.versions[0]?.seq ?? 0, latestTimestamp: t.versions[0]?.timestamp ?? "" }]
+        : [];
   return (
     <Pane id="timeline" title={S.timeline.title}>
       <div className="vt-head">
@@ -47,48 +183,29 @@ export function VersionTimelinePane({ wb }: { wb: DesktopWorkbench }) {
           </button>
         </div>
       ))}
-      <h3 className="section-title">{S.desktop.versions}</h3>
+      <h3 className="section-title">{S.projects.title}</h3>
       {t.versions.length === 0 ? (
         <p className="dim">{S.desktop.noVersions}</p>
       ) : (
         <>
-          <p className="dim">{S.desktop.hint}</p>
-          <ul className="vt-list" aria-label={S.desktop.versions}>
-            {t.versions.map((v) => {
-              const isNew = v.seq === t.newSeq;
-              const isOld = v.seq === t.oldSeq;
-              const delta = t.changes[v.seq];
-              return (
-                <li
-                  key={v.seq}
-                  className={`vt-row${isNew ? " vt-new" : ""}${isOld ? " vt-old" : ""}${
-                    t.flashSeq === v.seq ? " vt-flash" : ""
-                  }`}
-                >
-                  <button
-                    type="button"
-                    className="vt-select"
-                    aria-pressed={isNew}
-                    onClick={(e) => wb.select(v.seq, e.shiftKey || e.ctrlKey ? "old" : "new")}
-                  >
-                    <span className="vt-seq">#{v.seq}</span> <span>{formatTime(v.timestamp)}</span>{" "}
-                    <span className="vt-src">{v.sourceName}</span>
-                    <span className="dim">
-                      {" "}
-                      {v.componentCount} {S.right.components} · {v.netCount} {S.right.nets}
-                      {delta !== undefined && ` · Δ ${delta} ${S.desktop.changes}`}
-                    </span>
-                  </button>
-                  {isNew && <span className="badge badge-info">{S.desktop.newTag}</span>}
-                  {isOld && <span className="badge badge-warn">{S.desktop.oldTag}</span>}
-                  {!isNew && !isOld && (
-                    <button type="button" className="btn" onClick={() => wb.select(v.seq, "old")}>
-                      {S.desktop.setOld}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
+          <p className="dim">{S.projects.hint}</p>
+          <label className="toggle">
+            <input type="checkbox" checked={t.pairMode} onChange={(e) => wb.setPairMode(e.target.checked)} />{" "}
+            {S.projects.pairMode}
+          </label>
+          <p className="dim">{t.pairMode ? S.projects.pairHint : S.desktop.hint}</p>
+          <ul className="vt-projects" aria-label={S.projects.title}>
+            {projects.map((p) => (
+              <ProjectGroup
+                key={p.id}
+                project={p}
+                versions={t.versions.filter((v) => (v.projectId ?? "") === p.id)}
+                others={projects.filter((o) => o.id !== p.id)}
+                wb={wb}
+                open={manual[p.id] ?? p.id === (activeProject ?? "")}
+                onToggle={(open) => setManual((m) => ({ ...m, [p.id]: open }))}
+              />
+            ))}
           </ul>
         </>
       )}

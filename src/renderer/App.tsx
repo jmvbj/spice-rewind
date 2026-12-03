@@ -3,13 +3,15 @@ import { installAudioUnlock, playBeep } from "./beep";
 import {
   DEFAULT_LANG,
   I18nProvider,
-  LanguageToggle,
   loadWebLang,
   parseLang,
   saveWebLang,
   useStrings,
   type Lang,
 } from "./i18n";
+import { AiSettings } from "./panes/AiSettings";
+import { SettingsDialog } from "./panes/SettingsDialog";
+import { applyTheme, loadTheme, saveTheme, type Theme } from "./theme";
 import { TimelinePane } from "./panes/TimelinePane";
 import { VersionTimelinePane } from "./panes/VersionTimelinePane";
 import { DiffPane } from "./panes/DiffPane";
@@ -24,18 +26,41 @@ interface ShellProps {
   children: ReactNode;
   /** Desktop only: sound checkbox. */
   sound?: { value: boolean; onChange: (v: boolean) => void };
+  /** Desktop only: persisted reduced-effects state; when omitted the Shell keeps it locally. */
+  reduced?: { value: boolean; onChange: (v: boolean) => void };
   /** Desktop only: in-window notification text. */
   notice?: { text: string; onDismiss: () => void } | null;
   /** Web only: links to the desktop download and the source repository. */
   showLinks?: boolean;
+  /** Extra sections rendered inside the settings dialog (desktop: AI connection). */
+  settingsExtra?: ReactNode;
 }
 
 const REPO_URL = "https://github.com/jmvbj/spice-rewind";
 const RELEASES_URL = "https://github.com/jmvbj/spice-rewind/releases/latest";
 
-function Shell({ children, sound, notice, showLinks }: ShellProps) {
+function Shell({ children, sound, reduced: reducedProp, notice, showLinks, settingsExtra }: ShellProps) {
   const S = useStrings();
-  const [reduced, setReduced] = useState(false);
+  const [localReduced, setLocalReduced] = useState(false);
+  const reduced = reducedProp ? reducedProp.value : localReduced;
+  const setReduced = reducedProp ? reducedProp.onChange : setLocalReduced;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>(() => loadTheme());
+  useEffect(() => {
+    applyTheme(theme);
+    const bridge = window.spiceRewind;
+    if (!bridge) return;
+    void bridge
+      .setTitleBarColors(theme.bg, theme.fg)
+      .then((r) => {
+        if (!r.ok) console.error("theme: cannot recolor the title bar:", r.error);
+      })
+      .catch((e: unknown) => console.error("theme: cannot recolor the title bar:", e));
+  }, [theme]);
+  const changeTheme = useCallback((next: Theme) => {
+    setTheme(next);
+    saveTheme(next);
+  }, []);
   // Desktop mode (preload bridge present) uses the integrated title bar; the web build is unchanged.
   const desktop = typeof window !== "undefined" && window.spiceRewind !== undefined;
   return (
@@ -46,16 +71,6 @@ function Shell({ children, sound, notice, showLinks }: ShellProps) {
           <span className="cursor" aria-hidden="true" />
         </h1>
         <p className="tagline">{S.tagline}</p>
-        <label className="toggle">
-          <input type="checkbox" checked={reduced} onChange={(e) => setReduced(e.target.checked)} />{" "}
-          {S.reducedEffects}
-        </label>
-        {sound ? (
-          <label className="toggle">
-            <input type="checkbox" checked={sound.value} onChange={(e) => sound.onChange(e.target.checked)} />{" "}
-            {S.sound}
-          </label>
-        ) : null}
         {showLinks ? (
           <>
             <a className="toggle" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
@@ -66,8 +81,20 @@ function Shell({ children, sound, notice, showLinks }: ShellProps) {
             </a>
           </>
         ) : null}
-        <LanguageToggle />
+        <button type="button" className="btn" onClick={() => setSettingsOpen(true)}>
+          {S.settings.open}
+        </button>
       </header>
+      {settingsOpen ? (
+        <SettingsDialog
+          onClose={() => setSettingsOpen(false)}
+          reduced={{ value: reduced, onChange: setReduced }}
+          theme={{ value: theme, onChange: changeTheme }}
+          sound={sound}
+        >
+          {settingsExtra}
+        </SettingsDialog>
+      ) : null}
       {notice ? (
         <div className="notice-line" role="status">
           {notice.text}{" "}
@@ -95,6 +122,7 @@ function WebApp({ demo, reannotatedDemo }: { demo?: DemoSamples; reannotatedDemo
 function DesktopApp({ api }: { api: SpiceRewindApi }) {
   const wb = useDesktopWorkbench(api);
   const [sound, setSound] = useState(true);
+  const [reduced, setReduced] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const soundRef = useRef(true);
   soundRef.current = sound;
@@ -106,10 +134,12 @@ function DesktopApp({ api }: { api: SpiceRewindApi }) {
       try {
         const s = await api.getSettings();
         if (!alive) return;
-        if (s.ok) setSound(s.value.sound);
-        else console.error("sound: cannot load settings:", s.error);
+        if (s.ok) {
+          setSound(s.value.sound);
+          setReduced(s.value.reducedEffects);
+        } else console.error("settings: cannot load:", s.error);
       } catch (e) {
-        console.error("sound: cannot load settings:", e);
+        console.error("settings: cannot load:", e);
       }
     })();
     const off = api.onEvent((ev) => {
@@ -137,9 +167,24 @@ function DesktopApp({ api }: { api: SpiceRewindApi }) {
     [api],
   );
 
+  const changeReduced = useCallback(
+    (value: boolean) => {
+      setReduced(value);
+      void api
+        .setSettings({ reducedEffects: value })
+        .then((r) => {
+          if (!r.ok) console.error("reducedEffects: cannot save:", r.error);
+        })
+        .catch((e: unknown) => console.error("reducedEffects: cannot save:", e));
+    },
+    [api],
+  );
+
   return (
     <Shell
       sound={{ value: sound, onChange: changeSound }}
+      reduced={{ value: reduced, onChange: changeReduced }}
+      settingsExtra={<AiSettings api={api} />}
       notice={notice ? { text: notice, onDismiss: () => setNotice(null) } : null}
     >
       <VersionTimelinePane wb={wb} />

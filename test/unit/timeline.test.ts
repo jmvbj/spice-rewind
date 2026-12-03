@@ -26,9 +26,9 @@ describe("timeline reducer", () => {
     expect([s.newSeq, s.oldSeq]).toEqual([1, null]);
   });
 
-  it("versionAdded prepends, flashes, reselects, ignores duplicates", () => {
+  it("versionAdded prepends, flashes, selects the newest against its predecessor, ignores duplicates", () => {
     let s = r(INITIAL_TIMELINE, { type: "loaded", versions: [v(1), v(2)] });
-    s = r(s, { type: "selectOld", seq: 1 });
+    s = r(s, { type: "select", seq: 1 });
     s = r(s, { type: "versionAdded", meta: v(3) });
     expect(s.versions[0]?.seq).toBe(3);
     expect([s.newSeq, s.oldSeq, s.flashSeq]).toEqual([3, 2, 3]);
@@ -36,24 +36,14 @@ describe("timeline reducer", () => {
     expect(r(s, { type: "clearFlash" }).flashSeq).toBeNull();
   });
 
-  it("selectNew keeps a still-older old, else falls back to previous", () => {
+  it("select compares the chosen version with the previous one by time", () => {
     let s = r(INITIAL_TIMELINE, { type: "loaded", versions: [v(1), v(2), v(3), v(4)] });
-    s = r(s, { type: "selectOld", seq: 1 });
-    s = r(s, { type: "selectNew", seq: 3 });
-    expect([s.newSeq, s.oldSeq]).toEqual([3, 1]);
-    s = r(s, { type: "selectNew", seq: 1 });
-    expect([s.newSeq, s.oldSeq]).toEqual([1, null]);
-    expect(r(s, { type: "selectNew", seq: 99 })).toBe(s);
-  });
-
-  it("selectOld swaps when newer than new, ignores the new seq", () => {
-    let s = r(INITIAL_TIMELINE, { type: "loaded", versions: [v(1), v(2), v(3)] });
-    s = r(s, { type: "selectNew", seq: 2 });
-    expect(r(s, { type: "selectOld", seq: 2 })).toBe(s);
-    s = r(s, { type: "selectOld", seq: 3 });
+    s = r(s, { type: "select", seq: 3 });
     expect([s.newSeq, s.oldSeq]).toEqual([3, 2]);
+    s = r(s, { type: "select", seq: 1 });
+    expect([s.newSeq, s.oldSeq]).toEqual([1, null]);
+    expect(r(s, { type: "select", seq: 99 })).toBe(s);
   });
-
   it("records skipped parse errors with file name and line, and dismisses", () => {
     let s = r(INITIAL_TIMELINE, {
       type: "skipped",

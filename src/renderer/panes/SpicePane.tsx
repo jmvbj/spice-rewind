@@ -1,8 +1,10 @@
 import type { AsciiSelection } from "../../core";
 import { useStrings } from "../i18n";
+import { findingText } from "../state/findingText";
 import { summarizeFindings, type ReportIds, type WorkbenchView } from "../state/workbench";
 import { Pane } from "./Pane";
 import { PackControls } from "./PackControls";
+import { AiReview } from "./AiReview";
 
 export function SpicePane({
   view,
@@ -21,9 +23,7 @@ export function SpicePane({
   const sum = summarizeFindings(view.findings);
   return (
     <Pane id="right" title={S.right.title}>
-      <div className="pack-bar">
-        <PackControls view={view} reportIds={reportIds} />
-      </div>
+      {window.spiceRewind ? <AiReview api={window.spiceRewind} view={view} /> : null}
       <h3 className="section-title">{S.ascii.title}</h3>
       {view.new?.model ? (
         <>
@@ -93,9 +93,7 @@ export function SpicePane({
             {view.findings.map((f, i) => (
               <li key={i}>
                 <span className={`badge badge-${f.severity}`}>{S.severity[f.severity]}</span>{" "}
-                <span>
-                  {f.ruleId}: {f.message}
-                </span>
+                <span title={f.ruleId}>{findingText(f, S.findings)}</span>
                 {(f.designators.length > 0 || f.nets.length > 0) && (
                   <span className="dim">
                     {" "}
@@ -109,6 +107,9 @@ export function SpicePane({
       ) : (
         <p className="dim">{S.timeline.empty}</p>
       )}
+      <div className="pack-bottom">
+        <PackControls view={view} reportIds={reportIds} />
+      </div>
     </Pane>
   );
 }

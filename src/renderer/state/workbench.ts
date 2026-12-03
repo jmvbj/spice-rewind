@@ -7,6 +7,8 @@ import {
   diffModels,
   diffSize,
   generateSpice,
+  identifyProject,
+  matchProjects,
   parseNetlist,
   type AuditFinding,
   type DiffMode,
@@ -117,6 +119,8 @@ export interface WorkbenchView {
   asciiError: EngineError | null;
   /** Designators and net names of the new version, for the selection datalist. */
   asciiOptions: string[];
+  /** Set when old and new belong to different projects; no diff is computed then. */
+  projectMismatch: { oldName: string; newName: string } | null;
 }
 
 
@@ -196,7 +200,13 @@ export function computeView(state: WorkbenchState): WorkbenchView {
   let diff: DiffReport | null = null;
   let diffError: EngineError | null = null;
   let diffCounts: DiffCounts | null = null;
+  let projectMismatch: WorkbenchView["projectMismatch"] = null;
   if (o?.model && n?.model) {
+    const oi = identifyProject(o.model);
+    const ni = identifyProject(n.model);
+    if (!matchProjects(oi, ni).same) projectMismatch = { oldName: oi.primaryName, newName: ni.primaryName };
+  }
+  if (o?.model && n?.model && !projectMismatch) {
     const dd = diffModels(o.model, n.model, "designator");
     const dt = diffModels(o.model, n.model, "topology");
     const d = state.diffMode === "designator" ? dd : dt;
@@ -218,6 +228,7 @@ export function computeView(state: WorkbenchState): WorkbenchView {
     diffMode: state.diffMode,
     changedNetsOnly,
     ...computeAscii(n?.model ?? null, state.asciiSelection, diff, findings),
+    projectMismatch,
   };
 }
 
