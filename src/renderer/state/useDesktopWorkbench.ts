@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import type { SpiceRewindApi, ProcessPairResult, Snapshot } from "../../main/bridge";
+import type { DiffMode, SlotParse, WorkbenchView } from "./workbench";
+import {
+  INITIAL_TIMELINE,
+  countChanges,
+  timelineReducer,
+  type TimelineState,
+} from "./timeline";
+
+export type WatchStatus = "stopped" | "watching" | "error";
+
+export interface DesktopWorkbench {
+  view: WorkbenchView;
+  timeline: TimelineState;
+  folder: string | null;
+  status: WatchStatus;
+  /** Last operation error (folder choice, processing), or null. */
+  error: string | null;
+  busy: boolean;
+  chooseAndWatch: () => Promise<void>;
+  stop: () => Promise<void>;
+  select: (seq: number, as: "new" | "old") => void;
+  dismissNotice: (id: number) => void;
+  setDiffMode: (mode: DiffMode) => void;
+  setChangedNetsOnly: (value: boolean) => void;
+}
+
+const EMPTY_VIEW = (diffMode: DiffMode): WorkbenchView => ({
+  old: null,
+  new: null,
+  spice: null,
+  diff: null,
+  diffError: null,
+  findings: [],
+  diffMode,
+  changedNetsOnly: false,
+});
+
+function slot(s: Snapshot | null | undefined): SlotParse | null {
+  if (!s) return null;
+  return { file: { name: s.sourceName, text: s.spice }, model: s.model, error: null, warnings: [] };
+}
+
+export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
+  const [timeline, dispatch] = useReducer(timelineReducer, INITIAL_TIMELINE);
+  const [folder, setFolder] = useState<string | null>(null);
+  const [status, setStatus] = useState<WatchStatus>("stopped");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [diffMode, setDiffMode] = useState<DiffMode>("designator");
+  const [changedNetsOnly, setChangedNetsOnly] = useState(false);
+  const [pair, setPair] = useState<{
+    result: ProcessPairResult;
+    oldSnap: Snapshot | null;
+    newSnap: Snapshot | null;
+  } | null>(null);
+
+  const watch = useCallback(
+    async (dir: string): Promise<void> => {
+      const r = await api.startWatching(dir);
+      if (!r.ok) {
+        setStatus("error");
+        setError(r.error);
+        return;
+      }
+      setFolder(r.value.folder);
+      setStatus("watching");
+      setError(null);
+      dispatch({ type: "loaded", versions: r.value.versions });
+    },
+    [api],
+  );
+
+  // Subscribe once; always unsubscribe on unmount. Auto-resume the last folder.
+  useEffect(() => {
+    let alive = true;
+    const off = api.onEvent((ev) => {
+      if (!alive) return;
+      if (ev.type === "version") dispatch({ type: "versionAdded", meta: ev.meta });
+      else if (ev.type === "skipped") {
+        if (ev.reason === "parse-error") {
+          dispatch({ type: "skipped", filePath: ev.filePath, error: ev.error });
+        }
+      } else if (ev.type === "error") {
+        setStatus("error");
+        dispatch({ type: "watchError", message: ev.message, filePath: ev.filePath });
+      } else if (ev.type === "ready") {
+        setStatus("watching");
+      }
+    });
+    void (async () => {
+      try {
+        const s = await api.getSettings();
+        if (!alive) return;
+        if (s.ok && s.value.folder) await watch(s.value.folder);
+        else if (!s.ok) setError(s.error);
+      } catch (e) {
+        console.error("Auto-resume failed", e);
+        if (alive) setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [api, watch]);
+
+  const chooseAndWatch = useCallback(async () => {
+    setBusy(true);
+    try {
+      const c = await api.chooseFolder();
+      if (!c.ok) {
+        setError(c.error);
+        return;
+      }
+      if (c.value === null) return;
+      dispatch({ type: "reset" });
+      await watch(c.value);
+    } catch (e) {
+      console.error("Choose folder failed", e);
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [api, watch]);
+
+  const stop = useCallback(async () => {
+    const r = await api.stopWatching();
+    if (!r.ok) setError(r.error);
+    else setStatus("stopped");
+  }, [api]);
+
+  // Recompute the pair when the selection or options change.
+  const { newSeq, oldSeq } = timeline;
+  useEffect(() => {
+    if (newSeq === null) {
+      setPair(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [pr, ns, os] = await Promise.all([
+          api.processPair({ oldSeq, newSeq, diffMode, changedNetsOnly }),
+          api.getVersion(newSeq),
+          oldSeq === null ? Promise.resolve(null) : api.getVersion(oldSeq),
+        ]);
+        if (cancelled) return;
+        if (!pr.ok) {
+          setError(pr.error);
+          setPair(null);
+          return;
+        }
+        setError(null);
+        setPair({
+          result: pr.value,
+          newSnap: ns && ns.ok ? ns.value : null,
+          oldSnap: os && os.ok ? os.value : null,
+        });
+        const n = countChanges(pr.value.diff);
+        if (n !== null && oldSeq !== null) {
+          const prev = timeline.versions.filter((v) => v.seq < newSeq).reduce((m, v) => Math.max(m, v.seq), -1);
+          if (prev === oldSeq) dispatch({ type: "recordChanges", seq: newSeq, count: n });
+        }
+      } catch (e) {
+        console.error("processPair failed", e);
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // timeline.versions is read only to detect "immediate previous"; selection drives reruns.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, newSeq, oldSeq, diffMode, changedNetsOnly]);
+
+  // Clear the flash highlight shortly after it starts.
+  useEffect(() => {
+    if (timeline.flashSeq === null) return;
+    const t = setTimeout(() => dispatch({ type: "clearFlash" }), 1200);
+    return () => clearTimeout(t);
+  }, [timeline.flashSeq]);
+
+  const view = useMemo<WorkbenchView>(() => {
+    if (!pair || newSeq === null) return EMPTY_VIEW(diffMode);
+    const r = pair.result;
+    return {
+      old: slot(pair.oldSnap),
+      new: slot(pair.newSnap),
+      spice: r.spice,
+      diff: r.diff,
+      diffError: r.oldError,
+      findings: r.findings,
+      diffMode,
+      changedNetsOnly: changedNetsOnly && r.diff !== null,
+    };
+  }, [pair, newSeq, diffMode, changedNetsOnly]);
+
+  const select = useCallback(
+    (seq: number, as: "new" | "old") => dispatch({ type: as === "new" ? "selectNew" : "selectOld", seq }),
+    [],
+  );
+  const dismissNotice = useCallback((id: number) => dispatch({ type: "dismissNotice", id }), []);
+
+  return {
+    view,
+    timeline,
+    folder,
+    status,
+    error,
+    busy,
+    chooseAndWatch,
+    stop,
+    select,
+    dismissNotice,
+    setDiffMode,
+    setChangedNetsOnly,
+  };
+}

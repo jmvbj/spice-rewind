@@ -470,6 +470,11 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796270540685
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796270780623
       }
     ],
     "12. Checkpoint - Web demo works end to end": [
@@ -477,6 +482,16 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263464074
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796270788036
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796270924260
       }
     ],
     "13.1 Implement the snapshot store": [
@@ -484,6 +499,16 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263464121
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796270935026
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796271058089
       }
     ],
     "13.2 Implement the folder watcher": [
@@ -491,6 +516,16 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263464178
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796271063059
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796271195654
       }
     ],
     "13.3 Implement the worker thread": [
@@ -498,6 +533,16 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263464233
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796270935136
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796271058431
       }
     ],
     "13.4 Implement Electron main process and preload": [
@@ -505,6 +550,16 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263464282
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796271200231
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796271893346
       }
     ],
     "13.5 Connect the renderer to the Version_Timeline": [
@@ -512,6 +567,11 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263464331
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796271897997
       }
     ],
     "13.6 Add Review_Report export and desktop clipboard handling": [
@@ -680,6 +740,13 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796269792520
+      }
+    ],
+    "11. Web demo (React UI, amber CRT)": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796270780722
       }
     ]
   }

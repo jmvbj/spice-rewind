@@ -1,0 +1,51 @@
+// Persisted desktop settings (last folder, reduced effects). No Electron import, so it is unit-testable.
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import type { DesktopSettings } from './bridge';
+
+export const DEFAULT_SETTINGS: DesktopSettings = { folder: null, reducedEffects: false };
+
+/** Keeps only known, well-typed fields; anything else falls back to the default. */
+export function sanitizeSettings(raw: unknown, base: DesktopSettings = DEFAULT_SETTINGS): DesktopSettings {
+  const r = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  return {
+    folder: typeof r.folder === 'string' && r.folder.length > 0 ? r.folder : r.folder === null ? null : base.folder,
+    reducedEffects: typeof r.reducedEffects === 'boolean' ? r.reducedEffects : base.reducedEffects,
+  };
+}
+
+/** Reads settings; a missing or corrupt file yields defaults (corruption is logged). */
+export async function loadSettings(file: string): Promise<DesktopSettings> {
+  let raw: string;
+  try {
+    raw = await readFile(file, 'utf8');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+      console.error(`settings: cannot read ${file}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    return { ...DEFAULT_SETTINGS };
+  }
+  try {
+    return sanitizeSettings(JSON.parse(raw));
+  } catch (e) {
+    console.error(`settings: ${file} is not valid JSON, using defaults: ${e instanceof Error ? e.message : String(e)}`);
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+/** Writes settings atomically (temp file then rename). Throws on I/O failure. */
+export async function saveSettings(file: string, settings: DesktopSettings): Promise<void> {
+  const tmp = `${file}.tmp`;
+  try {
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(tmp, JSON.stringify(settings, null, 2), 'utf8');
+    await rename(tmp, file);
+  } catch (e) {
+    try {
+      await rm(tmp, { force: true });
+    } catch (cleanupErr) {
+      console.error(`settings: failed to remove ${tmp}: ${cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr)}`);
+    }
+    throw e;
+  }
+}

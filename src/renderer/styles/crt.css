@@ -250,3 +250,22 @@ body {
 .seg-btn:last-child { border-right: 0; }
 .seg-btn:hover { background: var(--fg-dim); color: var(--bg); }
 .seg-on, .seg-on:hover { background: var(--fg); color: var(--bg); text-shadow: none; }
+
+/* Desktop Version_Timeline */
+.vt-head { display: flex; gap: 8px; margin-bottom: 8px; }
+.vt-folder { margin-bottom: 8px; overflow-wrap: anywhere; }
+.vt-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--fg-dim); margin-right: 4px; }
+.vt-dot-watching { background: var(--add); }
+.vt-dot-error { background: var(--del); }
+.vt-list { list-style: none; margin: 0; padding: 0; }
+.vt-row { display: flex; align-items: center; gap: 6px; border: 1px solid transparent; padding: 2px 4px; }
+.vt-row.vt-new { border-color: var(--fg); }
+.vt-row.vt-old { border-color: var(--border); border-style: dashed; }
+.vt-select { flex: 1; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 2px; }
+.vt-select:focus-visible { outline: 1px solid var(--fg); }
+.vt-flash { animation: vt-flash 1s ease-out 1; }
+@keyframes vt-flash { from { background: rgba(255, 176, 0, 0.45); } to { background: transparent; } }
+.crt-reduced .vt-flash { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .vt-flash { animation: none; }
+}

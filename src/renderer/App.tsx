@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { STRINGS as S } from "./i18n/strings";
 import { TimelinePane } from "./panes/TimelinePane";
+import { VersionTimelinePane } from "./panes/VersionTimelinePane";
 import { DiffPane } from "./panes/DiffPane";
 import { SpicePane } from "./panes/SpicePane";
 import { useWorkbench } from "./state/useWorkbench";
+import { useDesktopWorkbench } from "./state/useDesktopWorkbench";
 import type { DemoSamples } from "./state/workbench";
+import type { SpiceRewindApi } from "../main/bridge";
 import "./styles/crt.css";
 
-export function App({ demo }: { demo?: DemoSamples }) {
+function Shell({ children }: { children: ReactNode }) {
   const [reduced, setReduced] = useState(false);
-  const wb = useWorkbench();
   return (
     <div className={`crt${reduced ? " crt-reduced" : ""}`}>
       <header className="app-header">
@@ -19,19 +21,39 @@ export function App({ demo }: { demo?: DemoSamples }) {
         </h1>
         <p className="tagline">{S.tagline}</p>
         <label className="toggle">
-          <input
-            type="checkbox"
-            checked={reduced}
-            onChange={(e) => setReduced(e.target.checked)}
-          />{" "}
+          <input type="checkbox" checked={reduced} onChange={(e) => setReduced(e.target.checked)} />{" "}
           {S.reducedEffects}
         </label>
       </header>
-      <main className="panes">
-        <TimelinePane wb={wb} demo={demo} />
-        <DiffPane view={wb.view} onModeChange={wb.setDiffMode} />
-        <SpicePane view={wb.view} onChangedOnly={wb.setChangedNetsOnly} />
-      </main>
+      <main className="panes">{children}</main>
     </div>
   );
+}
+
+function WebApp({ demo }: { demo?: DemoSamples }) {
+  const wb = useWorkbench();
+  return (
+    <Shell>
+      <TimelinePane wb={wb} demo={demo} />
+      <DiffPane view={wb.view} onModeChange={wb.setDiffMode} />
+      <SpicePane view={wb.view} onChangedOnly={wb.setChangedNetsOnly} />
+    </Shell>
+  );
+}
+
+function DesktopApp({ api }: { api: SpiceRewindApi }) {
+  const wb = useDesktopWorkbench(api);
+  return (
+    <Shell>
+      <VersionTimelinePane wb={wb} />
+      <DiffPane view={wb.view} onModeChange={wb.setDiffMode} />
+      <SpicePane view={wb.view} onChangedOnly={wb.setChangedNetsOnly} />
+    </Shell>
+  );
+}
+
+export function App({ demo }: { demo?: DemoSamples }) {
+  // Desktop mode is detected at runtime; the web build never has the bridge.
+  const api = typeof window !== "undefined" ? window.spiceRewind : undefined;
+  return api ? <DesktopApp api={api} /> : <WebApp demo={demo} />;
 }

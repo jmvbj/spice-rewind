@@ -158,7 +158,7 @@ Environment notes (Windows PowerShell):
     - In `test/perf/perf.test.ts` generate a Protel netlist of about 4500 lines (for example by repeating blocks from the sample with renamed designators), run parse, generate, diff and audit, and assert the combined time is under 1000 ms.
     - _Requirements: 16.1, 17.7_
 
-- [ ] 11. Web demo (React UI, amber CRT)
+- [x] 11. Web demo (React UI, amber CRT)
   - [x] 11.1 Build the three-pane shell and CRT styling
     - Create `src/web/index.html`, `src/web/main.tsx`, `src/renderer/App.tsx`, `src/renderer/panes/` (timeline left, diff center, SPICE/audit/AI pack right) and `src/renderer/styles/crt.css`: monospace amber-on-dark, scanline overlay, text glow, a "reduced effects" toggle, distinct colors for error, warn, info and for added, removed, rewired lines.
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6_
@@ -168,30 +168,30 @@ Environment notes (Windows PowerShell):
   - [x] 11.3 Add bundled samples and the AI pack button
     - Bundle `samples/` into `src/web/samples/`, add a "Load samples" control, and add "Copy AI review pack" using the browser clipboard API, showing the character count on success and a selectable text area plus error message on failure.
     - _Requirements: 13.3, 8.1, 8.3, 8.4, 8.6_
-  - [-] 11.4 Add diff mode and changed-nets-only controls
+  - [x] 11.4 Add diff mode and changed-nets-only controls
     - Add a Designator/Topology mode toggle and a "changed nets only" audit toggle that passes `touchedNets` to `audit`.
     - _Requirements: 6.1, 6.2, 6.11, 7.10_
   - [ ]* 11.5 Write UI smoke tests
     - Add vitest tests for the processing hook or controller that backs the UI (parse, diff and audit on both samples; failure path for a bad file).
     - _Requirements: 13.2, 15.1_
 
-- [~] 12. Checkpoint - Web demo works end to end
+- [x] 12. Checkpoint - Web demo works end to end
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 13. Electron desktop app: snapshot store, watcher and timeline
-  - [~] 13.1 Implement the snapshot store
+  - [x] 13.1 Implement the snapshot store
     - In `src/node/snapshotStore.ts` implement `.spicerewind/` with `index.json` and `NNNN-<sourceName>.json` files (timestamp, source name, hash, sequence, spice, model). Write to a temp file then `rename`, skip hash-equal snapshots, skip invalid JSON files with a named warning, and surface the directory path plus system error on write failure.
     - _Requirements: 5.3, 5.4, 5.5, 5.6, 5.7, 5.11, 15.3, 15.5, 15.6_
-  - [~] 13.2 Implement the folder watcher
+  - [x] 13.2 Implement the folder watcher
     - In `src/node/watcher.ts` wrap `chokidar` for `*.net` with `awaitWriteFinish` (about 500 ms), a read retry of 5 times at 200 ms for locked files, and a `close()` that releases all watchers and pending timers.
     - _Requirements: 5.1, 5.2, 5.10, 3.6, 3.7, 15.4_
-  - [~] 13.3 Implement the worker thread
+  - [x] 13.3 Implement the worker thread
     - In `src/node/worker.ts` run parse, generate, diff and audit in a `worker_thread` so the renderer stays responsive.
     - _Requirements: 16.2_
-  - [~] 13.4 Implement Electron main process and preload
+  - [x] 13.4 Implement Electron main process and preload
     - In `src/main/main.ts` and `src/main/preload.ts` create the window (`contextIsolation: true`, `nodeIntegration: false`), folder selection, IPC to the worker, store and watcher, persisted settings (folder, reduced effects), and graceful quit (close watcher, cancel timers, finish pending write). A parse failure shows an error and keeps existing snapshots.
     - _Requirements: 5.3, 5.9, 5.10, 15.4, 15.6_
-  - [~] 13.5 Connect the renderer to the Version_Timeline
+  - [x] 13.5 Connect the renderer to the Version_Timeline
     - In `src/renderer/` show the timeline (sequence, timestamp, source name, component and net counts), load existing snapshots at startup, and on selecting two snapshots show their Diff_Report, SPICE and findings. Reuse the web UI components.
     - _Requirements: 5.6, 5.7, 5.8, 14.1_
   - [~] 13.6 Add Review_Report export and desktop clipboard handling

@@ -1,0 +1,243 @@
+// Electron main process: window, IPC, folder watcher, snapshot store, worker thread, graceful quit.
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import type { IpcMainInvokeEvent } from 'electron';
+import { stat } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FolderWatcher } from '../node/watcher';
+import { SnapshotStore } from '../node/snapshotStore';
+import { WorkerClient } from '../node/workerClient';
+import type {
+  DesktopSettings,
+  IpcResult,
+  ProcessPairRequest,
+  ProcessPairResult,
+  Snapshot,
+  SnapshotMeta,
+  WatchEvent,
+  Warning,
+  WatchStarted,
+} from './bridge';
+import { IPC } from './channels';
+import { loadSettings, sanitizeSettings, saveSettings } from './settings';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const PRELOAD = join(HERE, 'preload.cjs');
+const WORKER = join(HERE, 'worker.js');
+const RENDERER_HTML = join(HERE, '..', 'web', 'index.html');
+
+let win: BrowserWindow | null = null;
+let watcher: FolderWatcher | null = null;
+let worker: WorkerClient | null = null;
+let settings: DesktopSettings = { folder: null, reducedEffects: false };
+let settingsFile = '';
+let cleanedUp = false;
+let cleanupPromise: Promise<void> | null = null;
+
+function errMsg(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+function send(event: WatchEvent): void {
+  if (win && !win.isDestroyed()) win.webContents.send(IPC.event, event);
+}
+
+function getWorker(): WorkerClient {
+  if (!worker) worker = new WorkerClient({ workerScript: WORKER, timeoutMs: 15_000 });
+  return worker;
+}
+
+/** Wraps an IPC handler: checks the sender, logs failures and returns them as data. */
+function handle<A extends unknown[], T>(channel: string, fn: (...args: A) => Promise<T>): void {
+  ipcMain.handle(channel, async (event: IpcMainInvokeEvent, ...args: unknown[]): Promise<IpcResult<T>> => {
+    if (!win || event.sender !== win.webContents) {
+      return { ok: false, error: 'IPC call from an unknown sender was rejected' };
+    }
+    try {
+      return { ok: true, value: await fn(...(args as A)) };
+    } catch (e) {
+      console.error(`[main] ${channel} failed:`, e);
+      return { ok: false, error: errMsg(e) };
+    }
+  });
+}
+
+function requireFolder(): string {
+  if (!watcher) throw new Error('No folder is being watched');
+  return watcher.folder;
+}
+
+function metaOf(s: Snapshot): SnapshotMeta {
+  return {
+    seq: s.seq,
+    timestamp: s.timestamp,
+    sourceName: s.sourceName,
+    hash: s.hash,
+    componentCount: s.componentCount,
+    netCount: s.netCount,
+  };
+}
+
+function asSeq(v: unknown, name: string): number {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v <= 0) throw new Error(`${name} must be a positive integer`);
+  return v;
+}
+
+async function stopWatcher(): Promise<void> {
+  const w = watcher;
+  watcher = null;
+  if (w) await w.stop();
+}
+
+async function startWatching(folder: unknown): Promise<WatchStarted> {
+  if (typeof folder !== 'string' || folder.trim() === '') throw new Error('Folder path is required');
+  const info = await stat(folder);
+  if (!info.isDirectory()) throw new Error(`Not a folder: ${folder}`);
+  await stopWatcher();
+  const fw = await FolderWatcher.start(folder, {
+    onVersion: (meta, warnings) => send({ type: 'version', meta, warnings }),
+    onSkipped: (s) => send({ type: 'skipped', ...s }),
+    onError: (err, filePath) => {
+      console.error(`[main] watcher error${filePath ? ` (${filePath})` : ''}: ${err.message}`);
+      send({ type: 'error', message: err.message, filePath });
+    },
+    onReady: () => send({ type: 'ready', folder }),
+  });
+  watcher = fw;
+  settings = { ...settings, folder };
+  const warnings: Warning[] = [];
+  try {
+    await saveSettings(settingsFile, settings);
+  } catch (e) {
+    console.error('[main] saving settings failed:', e);
+    warnings.push({ code: 'SETTINGS_WRITE_FAILED', message: `Could not save settings to ${settingsFile}: ${errMsg(e)}` });
+  }
+  const store = await SnapshotStore.open(folder);
+  warnings.push(...store.warnings);
+  return { folder, versions: store.listVersions(), warnings };
+}
+
+async function processPair(raw: unknown): Promise<ProcessPairResult> {
+  const req = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<ProcessPairRequest>;
+  const newSeq = asSeq(req.newSeq, 'newSeq');
+  const oldSeq = req.oldSeq === null || req.oldSeq === undefined ? null : asSeq(req.oldSeq, 'oldSeq');
+  const diffMode = req.diffMode === 'topology' ? 'topology' : 'designator';
+  const store = await SnapshotStore.open(requireFolder());
+  const newSnap = await store.getVersion(newSeq);
+  if (!newSnap) throw new Error(`Snapshot ${newSeq} not found`);
+  const oldSnap = oldSeq === null ? undefined : await store.getVersion(oldSeq);
+  if (oldSeq !== null && !oldSnap) throw new Error(`Snapshot ${oldSeq} not found`);
+  const value = await getWorker().process({
+    newModel: newSnap.model,
+    sourceName: newSnap.sourceName,
+    oldModel: oldSnap?.model ?? null,
+    oldSourceName: oldSnap?.sourceName,
+    diffMode,
+    changedNetsOnly: req.changedNetsOnly === true,
+    buildAiPack: req.buildAiPack === true,
+  });
+  return {
+    ...value,
+    warnings: [...store.warnings, ...value.warnings],
+    oldMeta: oldSnap ? metaOf(oldSnap) : null,
+    newMeta: metaOf(newSnap),
+  };
+}
+
+function registerIpc(): void {
+  handle(IPC.chooseFolder, async () => {
+    const opts = { properties: ['openDirectory' as const], defaultPath: settings.folder ?? undefined };
+    const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    return r.canceled ? null : (r.filePaths[0] ?? null);
+  });
+  handle(IPC.getSettings, async () => ({ ...settings }));
+  handle(IPC.setSettings, async (patch: unknown) => {
+    settings = sanitizeSettings({ ...settings, ...(typeof patch === 'object' && patch !== null ? patch : {}) }, settings);
+    await saveSettings(settingsFile, settings);
+    return { ...settings };
+  });
+  handle(IPC.startWatching, startWatching);
+  handle(IPC.stopWatching, async () => {
+    await stopWatcher();
+    return null;
+  });
+  handle(IPC.listVersions, async () => (await SnapshotStore.open(requireFolder())).listVersions());
+  handle(IPC.getVersion, async (seq: unknown) => {
+    const store = await SnapshotStore.open(requireFolder());
+    return (await store.getVersion(asSeq(seq, 'seq'))) ?? null;
+  });
+  handle(IPC.processPair, processPair);
+}
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    title: 'SPICE Rewind',
+    backgroundColor: '#0b0702',
+    show: false,
+    webPreferences: {
+      preload: PRELOAD,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+    },
+  });
+  win.once('ready-to-show', () => win?.show());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.on('closed', () => {
+    win = null;
+  });
+  win.loadFile(RENDERER_HTML).catch((e: unknown) => {
+    console.error('[main] failed to load renderer:', e);
+    dialog.showErrorBox('SPICE Rewind', `Failed to load the UI: ${errMsg(e)}`);
+  });
+}
+
+/** Closes the watcher (cancels debounce timers, drains in-flight snapshot writes) and the worker. */
+function cleanup(): Promise<void> {
+  if (!cleanupPromise) {
+    cleanupPromise = (async () => {
+      try {
+        await stopWatcher();
+      } catch (e) {
+        console.error('[main] watcher stop failed:', e);
+      }
+      const w = worker;
+      worker = null;
+      try {
+        if (w) await w.dispose();
+      } catch (e) {
+        console.error('[main] worker dispose failed:', e);
+      }
+      cleanedUp = true;
+    })();
+  }
+  return cleanupPromise;
+}
+
+app.on('before-quit', (e) => {
+  if (cleanedUp) return;
+  e.preventDefault();
+  void cleanup().then(() => app.quit());
+});
+
+app.on('window-all-closed', () => {
+  void cleanup().then(() => app.quit());
+});
+
+app
+  .whenReady()
+  .then(async () => {
+    settingsFile = join(app.getPath('userData'), 'settings.json');
+    settings = await loadSettings(settingsFile);
+    registerIpc();
+    createWindow();
+  })
+  .catch((e: unknown) => {
+    console.error('[main] startup failed:', e);
+    dialog.showErrorBox('SPICE Rewind', `Startup failed: ${errMsg(e)}`);
+    app.exit(1);
+  });
