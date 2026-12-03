@@ -30,11 +30,11 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function WebApp({ demo }: { demo?: DemoSamples }) {
+function WebApp({ demo, reannotatedDemo }: { demo?: DemoSamples; reannotatedDemo?: DemoSamples }) {
   const wb = useWorkbench();
   return (
     <Shell>
-      <TimelinePane wb={wb} demo={demo} />
+      <TimelinePane wb={wb} demo={demo} reannotatedDemo={reannotatedDemo} />
       <DiffPane view={wb.view} onModeChange={wb.setDiffMode} />
       <SpicePane view={wb.view} onChangedOnly={wb.setChangedNetsOnly} />
     </Shell>
@@ -56,8 +56,8 @@ function DesktopApp({ api }: { api: SpiceRewindApi }) {
   );
 }
 
-export function App({ demo }: { demo?: DemoSamples }) {
+export function App({ demo, reannotatedDemo }: { demo?: DemoSamples; reannotatedDemo?: DemoSamples }) {
   // Desktop mode is detected at runtime; the web build never has the bridge.
   const api = typeof window !== "undefined" ? window.spiceRewind : undefined;
-  return api ? <DesktopApp api={api} /> : <WebApp demo={demo} />;
+  return api ? <DesktopApp api={api} /> : <WebApp demo={demo} reannotatedDemo={reannotatedDemo} />;
 }

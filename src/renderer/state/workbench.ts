@@ -1,4 +1,4 @@
-﻿// Pure workbench state: no DOM, no Node. Reusable by the Electron renderer
+// Pure workbench state: no DOM, no Node. Reusable by the Electron renderer
 // (feed it snapshot texts instead of dropped files).
 import {
   audit,
@@ -93,10 +93,22 @@ export interface WorkbenchView {
   spice: string | null;
   diff: DiffReport | null;
   diffError: EngineError | null;
+  /** Change counts of both diff modes for the same pair (null without a diff). */
+  diffCounts: DiffCounts | null;
   findings: AuditFinding[];
   diffMode: DiffMode;
   /** True only when the filter is requested AND a diff exists. */
   changedNetsOnly: boolean;
+}
+
+/** Number of reported differences in a DiffReport. */
+export function diffSize(r: DiffReport): number {
+  return r.added.length + r.removed.length + r.rewired.length + r.changed.length;
+}
+
+export interface DiffCounts {
+  designator: number;
+  topology: number;
 }
 
 export interface FindingsSummary {
@@ -167,10 +179,14 @@ export function computeView(state: WorkbenchState): WorkbenchView {
   const n = parseSlot(state.new);
   let diff: DiffReport | null = null;
   let diffError: EngineError | null = null;
+  let diffCounts: DiffCounts | null = null;
   if (o?.model && n?.model) {
-    const d = diffModels(o.model, n.model, state.diffMode);
+    const dd = diffModels(o.model, n.model, "designator");
+    const dt = diffModels(o.model, n.model, "topology");
+    const d = state.diffMode === "designator" ? dd : dt;
     if (d.ok) diff = d.value;
     else diffError = d.error;
+    if (dd.ok && dt.ok) diffCounts = { designator: diffSize(dd.value), topology: diffSize(dt.value) };
   }
   const changedNetsOnly = state.changedNetsOnly && diff !== null;
   const changed = changedNetsOnly && diff ? new Set(diff.touchedNets) : undefined;
@@ -180,6 +196,7 @@ export function computeView(state: WorkbenchState): WorkbenchView {
     spice: n?.model ? generateSpice(n.model) : null,
     diff,
     diffError,
+    diffCounts,
     findings: n?.model ? audit(n.model, DEFAULT_RULES, changed) : [],
     diffMode: state.diffMode,
     changedNetsOnly,

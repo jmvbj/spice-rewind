@@ -233,8 +233,8 @@ export class SnapshotStore {
     const sourceName = basename(sourcePath);
     const hash = hashText(text);
 
-    const sameSource = this.index.filter((m) => m.sourceName === sourceName);
-    const prev = sameSource[sameSource.length - 1];
+    // Folder-level history: compare against the latest version overall, whatever its filename.
+    const prev = this.index[this.index.length - 1];
     if (prev && prev.hash === hash) {
       return { status: 'duplicate', meta: toMeta(prev), warnings: [] };
     }

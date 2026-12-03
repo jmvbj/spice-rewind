@@ -200,7 +200,19 @@ body {
 .slot { margin-bottom: 12px; padding: 6px 8px; border: 1px solid var(--border); }
 .slot-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 .parse-error { margin: 6px 0; color: var(--sev-error); overflow-wrap: anywhere; }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; border-style: dashed; }
+.btn:disabled:hover { background: transparent; color: var(--fg); }
+.pack-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: -10px -12px 10px;
+  padding: 8px 12px;
+  background: var(--bg-pane);
+  border-bottom: 1px solid var(--border);
+}
+.pack-bar p { margin: 4px 0 0; }
+.pane-body .code[aria-label="Canonical SPICE"] { max-height: 40vh; overflow: auto; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 

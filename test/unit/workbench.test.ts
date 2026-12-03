@@ -64,3 +64,34 @@ describe("workbench diff mode and changed-nets filter", () => {
   });
 });
 
+
+describe("workbench dual-mode diff counts", () => {
+  const files = (a: string, b: string) =>
+    workbenchReducer(INITIAL_WORKBENCH, {
+      type: "dropFiles",
+      files: [
+        { name: a, text: read(a) },
+        { name: b, text: read(b) },
+      ],
+    });
+
+  it("A->B has equal counts in both modes (no re-annotation)", () => {
+    const c = computeView(files("versionA.net", "versionB.net")).diffCounts;
+    expect(c).not.toBeNull();
+    expect(c?.designator).toBe(c?.topology);
+    expect(c?.designator).toBeGreaterThan(0);
+  });
+
+  it("B->C: designator noise, zero topology changes, regardless of active mode", () => {
+    const s = files("versionB.net", "versionC.net");
+    for (const mode of ["designator", "topology"] as const) {
+      const v = computeView(workbenchReducer(s, { type: "setDiffMode", mode }));
+      expect(v.diffCounts?.topology).toBe(0);
+      expect(v.diffCounts?.designator).toBeGreaterThan(0);
+    }
+  });
+
+  it("has no counts without both files", () => {
+    expect(computeView(INITIAL_WORKBENCH).diffCounts).toBeNull();
+  });
+});

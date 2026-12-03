@@ -115,7 +115,7 @@ Requirements are grouped as Core (Requirements 1-8, 14-17) and Add-on (Requireme
 1. WHEN the user selects a folder, THE Folder_Watcher SHALL begin observing Netlist_Files with the extension `.net` in that folder.
 2. WHEN a Netlist_File is created or modified, THE Folder_Watcher SHALL wait until 500 ms have passed without further events for that file before processing the file.
 3. WHEN the Folder_Watcher processes a Netlist_File that parses successfully, THE Desktop_App SHALL write a Snapshot to the Snapshot_Store.
-4. IF the content hash of the new Snapshot equals the content hash of the latest Snapshot for the same file, THEN THE Desktop_App SHALL NOT create a new Snapshot.
+4. IF the content hash of the new Snapshot equals the content hash of the latest Snapshot in the folder (identical to the latest snapshot in the folder, regardless of file name), THEN THE Desktop_App SHALL NOT create a new Snapshot.
 5. THE Desktop_App SHALL store Snapshots as JSON files inside a `.spicerewind/` directory in the watched folder and SHALL NOT require Git or any other version control system.
 6. WHEN the Desktop_App starts with a previously selected folder, THE Version_Timeline SHALL display all Snapshots found in that folder's Snapshot_Store.
 7. THE Version_Timeline SHALL list Snapshots ordered by creation time, with sequence number, timestamp, source file name, component count and net count for each entry.
@@ -141,7 +141,7 @@ Requirements are grouped as Core (Requirements 1-8, 14-17) and Add-on (Requireme
 9. WHEN the inputs are swapped, THE Diff_Engine SHALL report every added entry as removed and every removed entry as added, with each rewired entry's nets exchanged (diff symmetry).
 10. WHEN two Netlist_Models differ only by a consistent renaming of designators, THE Diff_Engine in Topology_Mode SHALL return an empty Diff_Report.
 11. WHERE the user enables "changed nets only" audit mode, THE Diff_Engine SHALL provide the set of nets touched by the Diff_Report to the Audit_Engine.
-12. WHEN the sample version A and version B Netlist_Files are compared, THE Diff_Engine SHALL report that net IO1 changed from pin `R13-1` to pin `U4-1`.
+12. WHEN the sample version A and version B Netlist_Files are compared, THE Diff_Engine SHALL report that component R13 is removed and that net IO1 loses pin `R13-1`, leaving pins `U2-3` and `U4-1`.
 
 ### Requirement 7: Audit Hardware Rules
 

@@ -46,6 +46,19 @@ export function DiffPane({
           </button>
         ))}
       </div>
+      <p className="dim" data-testid="diff-mode-explain">
+        {view.diffMode === "designator" ? S.diff.explainDesignator : S.diff.explainTopology}
+      </p>
+      {view.diffCounts && view.diffCounts.designator === view.diffCounts.topology && (
+        <p className="dim" data-testid="diff-mode-compare">
+          {S.diff.sameBothModes}
+        </p>
+      )}
+      {view.diffCounts && view.diffCounts.designator > view.diffCounts.topology && (
+        <p className="dim" data-testid="diff-mode-compare">
+          {S.diff.hidesReannotation.replace("{n}", String(view.diffCounts.designator - view.diffCounts.topology))}
+        </p>
+      )}
       <ul className="legend" aria-label="Legend">
         {(["added", "removed", "rewired"] as const).map((k) => (
           <li key={k} className={`diff-${k}`}>

@@ -17,6 +17,9 @@ export function SpicePane({
   const sum = summarizeFindings(view.findings);
   return (
     <Pane id="right" title={S.right.title}>
+      <div className="pack-bar">
+        <PackControls view={view} reportIds={reportIds} />
+      </div>
       <h3 className="section-title">{S.right.spice}</h3>
       {view.spice !== null ? (
         <pre className="code" aria-label="Canonical SPICE">
@@ -65,8 +68,6 @@ export function SpicePane({
       ) : (
         <p className="dim">{S.timeline.empty}</p>
       )}
-      <h3 className="section-title">{S.right.ai}</h3>
-      <PackControls view={view} reportIds={reportIds} />
     </Pane>
   );
 }

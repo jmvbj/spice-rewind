@@ -201,21 +201,21 @@ Environment notes (Windows PowerShell):
     - Use a temp directory or mocks: hash skip, atomic rename, corrupt-file skip with warning, watcher `close()` and debounce.
     - _Requirements: 5.2, 5.4, 5.10, 15.3, 15.5_
 
-- [ ] 14. MCP server and Kiro hook
+- [x] 14. MCP server and Kiro hook
   - [x] 14.1 Implement the MCP server
     - In `src/mcp/server.ts` use `McpServer` and `StdioServerTransport` to register `get_latest_spice`, `get_diff` (mode and optional sequence numbers, default two latest) and `run_audit` with Zod schemas. Read the store path from a CLI argument or an environment variable. Return `isError` results for a missing or empty store (naming the directory) and for unknown sequence numbers (listing available ones). Check the installed SDK version's API before coding.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9_
   - [x] 14.2 Add the Kiro save hook
     - Create `.kiro/hooks/` JSON hook that runs `eda2spice` and `spiceaudit` when a `.net` file is saved (PostFileSave, matcher for `.net`).
     - _Requirements: 18.1, 18.2_
-  - [-] 14.3 Register the MCP server for Kiro
+  - [x] 14.3 Register the MCP server for Kiro
     - Create `.kiro/settings/mcp.json` pointing at the built MCP server with the store path argument, using `npx`/`node` commands valid on Windows.
     - _Requirements: 9.1, 9.9_
   - [ ]* 14.4 Write MCP tool tests
     - Call the tool handlers directly against a temp store: success, empty store error, unknown sequence error.
     - _Requirements: 9.3, 9.4, 9.5, 9.6, 9.7, 9.8_
 
-- [~] 15. Checkpoint - Desktop app, MCP and hook work
+- [-] 15. Checkpoint - Desktop app, MCP and hook work
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 16. Lower priority: ASCII view and encoding extras (droppable)

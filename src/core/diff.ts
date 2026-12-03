@@ -1,4 +1,4 @@
-// Connectivity-level diff of two NetlistModels. Pure: no Node/DOM imports.
+﻿// Connectivity-level diff of two NetlistModels. Pure: no Node/DOM imports.
 
 import { naturalCompare, naturalSort } from './naturalSort';
 import { isAutoNet } from './rules';
@@ -85,7 +85,7 @@ function buildSide(model: NetlistModel): Side {
  * Net identity. Named nets: by name. Auto nets: by pin-set, never by name.
  * Designator mode: pins as designator-pinId, limited to designators in `common`
  * (so adding/removing a component does not renumber its neighbours' nets).
- * Topology mode: pins as partType|footprint|pinId (rename-invariant).
+ * Topology mode: pins as partType|footprint|value|pinId (rename-invariant).
  */
 function netIdentity(side: Side, name: string, mode: DiffMode, common: ReadonlySet<string>): string {
   if (!isAutoNet(name)) return `net:${name.trim()}`;
@@ -96,7 +96,7 @@ function netIdentity(side: Side, name: string, mode: DiffMode, common: ReadonlyS
       if (common.has(d)) parts.push(`${d}-${pid}`);
     } else {
       const c = side.comps.get(d);
-      parts.push(`${c?.partType ?? '?'}|${c?.footprint ?? '?'}|${pid}`);
+      parts.push(`${c?.partType ?? '?'}|${c?.footprint ?? '?'}|${c?.value ?? ''}|${pid}`);
     }
   }
   parts.sort();
@@ -146,7 +146,7 @@ export function diffModels(
       pins.push(`${pid}=${identOf(side, side.pinNet.get(pinKey(c.designator, pid)))}`);
     }
     pins.sort();
-    return [c.partType, c.footprint, ...pins].join(SEP);
+    return [c.partType, c.footprint, c.value ?? '', ...pins].join(SEP);
   };
 
   const pairs: Array<[Component, Component]> = [];

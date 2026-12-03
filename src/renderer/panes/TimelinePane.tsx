@@ -64,7 +64,15 @@ function Slot({ slot, label, parsed, wb }: SlotProps) {
   );
 }
 
-export function TimelinePane({ wb, demo }: { wb: Workbench; demo?: DemoSamples }) {
+export function TimelinePane({
+  wb,
+  demo,
+  reannotatedDemo,
+}: {
+  wb: Workbench;
+  demo?: DemoSamples;
+  reannotatedDemo?: DemoSamples;
+}) {
   const [over, setOver] = useState(false);
   const { old, new: next } = wb.view;
 
@@ -95,6 +103,18 @@ export function TimelinePane({ wb, demo }: { wb: Workbench; demo?: DemoSamples }
               {S.demo.load}
             </button>
             <p className="dim">{demo.caption}</p>
+          </div>
+        )}
+        {reannotatedDemo && (
+          <div className="demo-box">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => wb.loadTexts(reannotatedDemo.old, reannotatedDemo.new)}
+            >
+              {S.demo.loadReannotated}
+            </button>
+            <p className="dim">{reannotatedDemo.caption}</p>
           </div>
         )}
         <h3 className="section-title">{S.timeline.inputs}</h3>

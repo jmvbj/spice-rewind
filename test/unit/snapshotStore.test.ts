@@ -52,6 +52,17 @@ describe('SnapshotStore', () => {
     expect(store.listVersions()).toHaveLength(1);
   });
 
+  it('dedupes against the latest version in the folder across filenames', async () => {
+    const store = await SnapshotStore.open(tmp);
+    await store.addVersion(join(tmp, 'a.net'), text);
+    const same = await store.addVersion(join(tmp, 'b.net'), text);
+    expect(same.status).toBe('duplicate');
+    expect(store.listVersions()).toHaveLength(1);
+    const diff = await store.addVersion(join(tmp, 'b.net'), text + '\n');
+    expect(diff.status).toBe('created');
+    expect(store.listVersions().map((m) => m.sourceName)).toEqual(['a.net', 'b.net']);
+  });
+
   it('creates a second version when content changes', async () => {
     const store = await SnapshotStore.open(tmp);
     await store.addVersion(src(), text);
