@@ -948,6 +948,25 @@
         "executionId": "1f29f515-70d9-4f2b-ab65-15d63e434d1c",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796286596701
+      },
+      {
+        "executionId": "1f29f515-70d9-4f2b-ab65-15d63e434d1c",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796287168231
+      }
+    ],
+    "21. Desktop window chrome polish (amber CRT title bar)": [
+      {
+        "executionId": "1f29f515-70d9-4f2b-ab65-15d63e434d1c",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796287168349
+      }
+    ],
+    "22.1 Write the handoff guide `docs/HANDOFF.md`": [
+      {
+        "executionId": "1ec0c7a8-283f-48f4-811a-2f661b5760e5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796287777214
       }
     ]
   }

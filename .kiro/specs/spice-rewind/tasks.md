@@ -264,16 +264,24 @@ Environment notes (Windows PowerShell):
     - Create `docs/demo-script.md` (a timed 3-minute script: problem, drop two samples, IO1/R13 diff, audit, copy AI pack, Kiro MCP review, close) and `docs/devpost.md` (inspiration, what it does, how it was built with Kiro, challenges, accomplishments, what's next, Resurrection category fit).
     - _Requirements: 13.3_
 
-- [ ] 21. Desktop window chrome polish (amber CRT title bar)
+- [x] 21. Desktop window chrome polish (amber CRT title bar)
   - [x] 21.1 Replace the default Electron title bar and menu
     - In `src/main/main.ts` remove the default application menu with `Menu.setApplicationMenu(null)`. Keep essential shortcuts working: Ctrl+R reload only in dev, Ctrl+Shift+I devtools only when the app is not packaged, and copy/paste/cut/select-all in inputs through a minimal role-based context menu or edit roles without a visible menu bar.
     - Create the `BrowserWindow` with `titleBarStyle: 'hidden'` and `titleBarOverlay` set to the CRT colors (`color: '#0b0702'`, `symbolColor: '#ffb000'`, `height` equal to the renderer header height), so minimize, maximize and close remain native Windows caption buttons.
     - In the renderer, make the header a drag region (`-webkit-app-region: drag`) and set interactive controls inside it to `no-drag`. Reserve right-side space for the caption buttons in desktop mode only (for example via a `desktop` class or `env(titlebar-area-width)`); the web build stays unchanged.
     - _Requirements: 14.1_
-  - [-] 21.2 Add an app icon
+  - [x] 21.2 Add an app icon
     - Create a small Node script (for example `scripts/makeIcon.mjs`) with no new dependencies that generates an amber CRT-style icon (a phosphor "SR" or waveform on black) as `build/icon.png` (512x512) and a multi-size `build/icon.ico`. Add the script to `package.json` only as an npm script, and commit the generated files.
     - Use the icon for the `BrowserWindow` (`icon` option in `src/main/main.ts`) and in `electron-builder.yml` (`win.icon: build/icon.ico`); make sure the `build/` directory is included in packaging as needed.
     - _Requirements: 13.4_
+
+- [ ] 22. Handoff documentation and transfer package
+  - [-] 22.1 Write the handoff guide `docs/HANDOFF.md`
+    - Chinese prose (identifiers, commands, paths in English) for an AI agent on a new machine: project overview and deadline; progress per top-level task and real test count; remaining work (publish via scripts/publish.ps1 and scripts/release.ps1 after user confirmation, screenshot, video, Devpost); architecture and logic per module (core purity, Result<T>, data flow, diff modes and topology signature, audit rule table, snapshot store and folder-level dedupe, watcher, Electron main/preload/IPC/worker/asarUnpack, renderer state, i18n, settings, notifications, title bar, web demo, CLI exit codes, MCP tools, Kiro hook); sample data and expected results; new-machine environment setup (Node 24, Git, GitHub CLI, Kiro, mirrors, npm.cmd, scripts); manual config (absolute paths in .kiro/settings/mcp.json, user-level agent-rules.md); known limitations; collaboration rules; transfer package contents. Base every statement on files read; mark uncertainty as 【推测/需验证】. Commit it with any modified tracked spec files.
+    - _Requirements: 13.6_
+  - [ ] 22.2 Build and verify the transfer zip
+    - Create `d:\kiro黑客松-transfer.zip` outside the repo containing the whole project folder including hidden `.git`, `.kiro`, `.github`, ignored files and `release\*.exe`, excluding only `node_modules/` and `dist/`, plus `_transfer/agent-rules.md` copied from the user-level steering file. Use a tool that preserves UTF-8 names and hidden files (not PowerShell 5.1 Compress-Archive). Verify by test-extracting to a temp dir: file count and bytes match, key files present with correct names, `git status` and `git log` work in the extracted repo.
+    - _Requirements: 13.6_
 
 ## Notes
 
@@ -320,7 +328,9 @@ Environment notes (Windows PowerShell):
     { "id": 29, "tasks": ["19.1", "19.2"] },
     { "id": 30, "tasks": ["20.1", "20.2", "20.3"] },
     { "id": 31, "tasks": ["21.1"] },
-    { "id": 32, "tasks": ["21.2"] }
+    { "id": 32, "tasks": ["21.2"] },
+    { "id": 33, "tasks": ["22.1"] },
+    { "id": 34, "tasks": ["22.2"] }
   ]
 }
 ```
