@@ -11,6 +11,7 @@ import {
 } from "./i18n";
 import { AiSettings } from "./panes/AiSettings";
 import { KicadSettings } from "./panes/KicadSettings";
+import { JlcSettings } from "./panes/JlcSettings";
 import { StorageInfo } from "./panes/StorageInfo";
 import { SettingsDialog } from "./panes/SettingsDialog";
 import { applyTheme, DEFAULT_THEME, loadTheme, saveTheme, type Theme } from "./theme";
@@ -195,6 +196,7 @@ function DesktopApp({ api }: { api: SpiceRewindApi }) {
         <>
           <StorageInfo dir={wb.storeDir} />
           <KicadSettings api={api} />
+          <JlcSettings api={api} />
           <AiSettings api={api} />
         </>
       }

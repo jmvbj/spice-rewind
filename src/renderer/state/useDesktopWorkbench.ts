@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
-import type { KicadBackupResult, KicadProjectInfo, SpiceRewindApi, ProcessPairResult, Snapshot, WatchState } from "../../main/bridge";
+import type { JlcBackupResult, JlcProjectInfo, KicadBackupResult, KicadProjectInfo, SpiceRewindApi, ProcessPairResult, Snapshot, WatchState } from "../../main/bridge";
 import type { AsciiSelection } from "../../core";
 import { computeAscii, type DiffMode, type SlotParse, type WorkbenchView } from "./workbench";
 import {
@@ -21,6 +21,8 @@ export interface DesktopWorkbench {
   unavailable: string[];
   /** KiCad projects found in the watched folders, with their state. */
   kicadProjects: KicadProjectInfo[];
+  /** JLC EDA projects found in the watched folders, with their state. */
+  jlcProjects: JlcProjectInfo[];
   /** Where the snapshot store shared by all folders lives (null until known). */
   storeDir: string | null;
   status: WatchStatus;
@@ -49,6 +51,8 @@ export interface DesktopWorkbench {
   setNote: (seq: number, note: string) => Promise<void>;
   /** Exports every KiCad project now; resolves with what happened to each one. */
   backupKicad: () => Promise<KicadBackupResult[]>;
+  /** Exports every JLC EDA project now; resolves with what happened to each one. */
+  backupJlc: () => Promise<JlcBackupResult[]>;
 }
 
 const EMPTY_VIEW = (diffMode: DiffMode): WorkbenchView => ({
@@ -78,6 +82,7 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
   const [folders, setFolders] = useState<string[]>([]);
   const [unavailable, setUnavailable] = useState<string[]>([]);
   const [kicadProjects, setKicadProjects] = useState<KicadProjectInfo[]>([]);
+  const [jlcProjects, setJlcProjects] = useState<JlcProjectInfo[]>([]);
   const [storeDir, setStoreDir] = useState<string | null>(null);
   const [status, setStatus] = useState<WatchStatus>("stopped");
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +101,7 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
     setFolders(state.folders);
     setUnavailable(state.unavailable);
     setKicadProjects(state.kicadProjects);
+    setJlcProjects(state.jlcProjects);
     setStoreDir(state.storeDir);
     setStatus(state.folders.length > 0 ? "watching" : "stopped");
     setError(null);
@@ -131,6 +137,10 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
         setStatus("watching");
       } else if (ev.type === "kicad-state") {
         setKicadProjects(ev.projects);
+      } else if (ev.type === "jlc-state") {
+        setJlcProjects(ev.projects);
+      } else if (ev.type === "jlc-error") {
+        dispatch({ type: "jlcError", project: ev.project, code: ev.error.code, message: ev.error.message, detail: ev.error.detail });
       } else if (ev.type === "kicad-error") {
         dispatch({ type: "kicadError", project: ev.project, code: ev.error.code, message: ev.error.message, detail: ev.error.detail });
       }
@@ -307,6 +317,22 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
     }
   }, [api, refreshProjects]);
 
+  const backupJlc = useCallback(async (): Promise<JlcBackupResult[]> => {
+    try {
+      const r = await api.backupJlcNow();
+      if (!r.ok) {
+        setError(r.error);
+        return [];
+      }
+      await refreshProjects();
+      return r.value;
+    } catch (e) {
+      console.error("JLC EDA backup failed", e);
+      setError(e instanceof Error ? e.message : String(e));
+      return [];
+    }
+  }, [api, refreshProjects]);
+
   const select = useCallback((seq: number) => dispatch({ type: "select", seq }), []);
   const setPairMode = useCallback((value: boolean) => dispatch({ type: "setPairMode", value }), []);
   const dismissNotice = useCallback((id: number) => dispatch({ type: "dismissNotice", id }), []);
@@ -317,6 +343,7 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
     folders,
     unavailable,
     kicadProjects,
+    jlcProjects,
     storeDir,
     status,
     error,
@@ -334,5 +361,6 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
     splitVersion,
     setNote,
     backupKicad,
+    backupJlc,
   };
 }

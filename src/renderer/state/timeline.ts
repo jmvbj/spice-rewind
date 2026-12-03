@@ -74,6 +74,7 @@ export type TimelineAction =
   | { type: "skipped"; filePath: string; error?: Pick<EngineError, "message"> & { line?: number } }
   | { type: "watchError"; message: string; filePath?: string }
   | { type: "kicadError"; project: string; code: string; message: string; detail?: string }
+  | { type: "jlcError"; project: string; code: string; message: string; detail?: string }
   | { type: "dismissNotice"; id: number }
   | { type: "clearFlash" };
 
@@ -196,6 +197,15 @@ export function timelineReducer(state: TimelineState, action: TimelineAction): T
         fileName: action.project,
         message: action.message,
         code: action.code,
+        ...(action.detail !== undefined ? { detail: action.detail } : {}),
+      });
+    case "jlcError":
+      // The "jlc:" prefix tells the pane which table of texts belongs to the code.
+      return pushNotice(state, {
+        kind: "error",
+        fileName: action.project,
+        message: action.message,
+        code: `jlc:${action.code}`,
         ...(action.detail !== undefined ? { detail: action.detail } : {}),
       });
     case "dismissNotice":

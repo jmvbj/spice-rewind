@@ -8,6 +8,7 @@ export const MAX_FOLDERS = 20;
 export const DEFAULT_SETTINGS: DesktopSettings = {
   folders: [],
   kicadCliPath: null,
+  jlcCliPath: null,
   reducedEffects: false,
   language: 'en',
   sound: true,
@@ -31,6 +32,7 @@ export function sanitizeSettings(raw: unknown, base: DesktopSettings = DEFAULT_S
   return {
     folders: sanitizeFolders(r, base.folders),
     kicadCliPath: typeof r.kicadCliPath === 'string' && r.kicadCliPath.trim() !== '' ? r.kicadCliPath.trim() : r.kicadCliPath === null ? null : base.kicadCliPath,
+    jlcCliPath: typeof r.jlcCliPath === 'string' && r.jlcCliPath.trim() !== '' ? r.jlcCliPath.trim() : r.jlcCliPath === null ? null : base.jlcCliPath,
     reducedEffects: typeof r.reducedEffects === 'boolean' ? r.reducedEffects : base.reducedEffects,
     language: r.language === 'en' || r.language === 'zh' ? r.language : base.language,
     sound: typeof r.sound === 'boolean' ? r.sound : base.sound,

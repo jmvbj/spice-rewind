@@ -3,10 +3,12 @@
 import type { DiffMode, EngineError, Warning } from '../core/index';
 import type { KicadError } from '../node/kicadCli';
 import type { KicadProjectInfo } from '../node/kicadProject';
+import type { JlcError } from '../node/jlcCli';
+import type { JlcProjectInfo } from '../node/jlcProject';
 import type { ProjectInfo, Snapshot, SnapshotMeta } from '../node/snapshotStore';
 import type { ProcessResultValue } from '../node/worker';
 
-export type { DiffMode, EngineError, Warning, Snapshot, SnapshotMeta, ProjectInfo, ProcessResultValue, KicadError, KicadProjectInfo };
+export type { DiffMode, EngineError, Warning, Snapshot, SnapshotMeta, ProjectInfo, ProcessResultValue, KicadError, KicadProjectInfo, JlcError, JlcProjectInfo };
 
 /** What the app knows about KiCad: the kicad-cli it will use (or why it cannot), and the KiCad projects it follows. */
 export interface KicadStatus {
@@ -24,6 +26,22 @@ export interface KicadBackupResult {
   error?: KicadError;
 }
 
+/** What the app knows about JLC EDA: the client it will drive (or why it cannot), and the projects it follows. */
+export interface JlcStatus {
+  cli: { path: string; version: string; source: 'setting' | 'path' | 'registry' | 'folder' } | null;
+  /** Why no client can be used; null when one works. */
+  error: JlcError | null;
+  /** The path chosen by the user, if any. */
+  savedPath: string | null;
+  projects: JlcProjectInfo[];
+}
+
+export interface JlcBackupResult {
+  project: string;
+  status: 'created' | 'duplicate' | 'parse-error' | 'error';
+  error?: JlcError;
+}
+
 /** Every IPC call resolves to this envelope instead of rejecting, so errors keep their message. */
 export type IpcResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -32,6 +50,8 @@ export interface DesktopSettings {
   folders: string[];
   /** kicad-cli.exe chosen by the user; null = look for it automatically. */
   kicadCliPath: string | null;
+  /** lceda-pro.exe or easyeda-pro.exe chosen by the user; null = look for it automatically. */
+  jlcCliPath: string | null;
   reducedEffects: boolean;
   /** UI language; invalid persisted values fall back to 'en'. */
   language: 'en' | 'zh';
@@ -76,6 +96,8 @@ export interface WatchState {
   projects: ProjectInfo[];
   /** KiCad projects found in the watched folders. */
   kicadProjects: KicadProjectInfo[];
+  /** JLC EDA projects found in the watched folders. */
+  jlcProjects: JlcProjectInfo[];
   /** Store warnings (corrupt snapshot files that were skipped) and folders that could not be watched. */
   warnings: Warning[];
 }
@@ -105,6 +127,10 @@ export type WatchEvent =
   | { type: 'kicad-state'; projects: KicadProjectInfo[] }
   /** A KiCad export failed; reported once per trigger. */
   | { type: 'kicad-error'; project: string; error: KicadError }
+  /** The state of a JLC EDA project changed (open in the editor, closed, exporting, error). */
+  | { type: 'jlc-state'; projects: JlcProjectInfo[] }
+  /** A JLC EDA export failed; reported once per attempt. */
+  | { type: 'jlc-error'; project: string; error: JlcError }
   /** Notification text to show in-window because the OS notification was unavailable or rejected. */
   | { type: 'notice'; text: string };
 
@@ -130,6 +156,15 @@ export interface SpiceRewindApi {
   recheckKicad(): Promise<IpcResult<KicadStatus>>;
   /** Exports every KiCad project now and adds a version where the design changed. */
   backupKicadNow(): Promise<IpcResult<KicadBackupResult[]>>;
+  getJlcStatus(): Promise<IpcResult<JlcStatus>>;
+  /** Opens a file picker for lceda-pro.exe / easyeda-pro.exe; the choice is kept only when it works. */
+  chooseJlcCli(): Promise<IpcResult<JlcStatus>>;
+  /** Forgets the chosen path and looks for the client automatically again. */
+  clearJlcCliPath(): Promise<IpcResult<JlcStatus>>;
+  /** Checks the client again (after installing it, for example). */
+  recheckJlc(): Promise<IpcResult<JlcStatus>>;
+  /** Exports every JLC EDA project now and adds a version where the design changed. */
+  backupJlcNow(): Promise<IpcResult<JlcBackupResult[]>>;
   listVersions(): Promise<IpcResult<SnapshotMeta[]>>;
   listProjects(): Promise<IpcResult<ProjectInfo[]>>;
   /** An empty name restores the automatic name. */

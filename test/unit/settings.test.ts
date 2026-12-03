@@ -24,8 +24,8 @@ describe('desktop settings', () => {
 
   it('round-trips through an atomic write and leaves no temp file', async () => {
     const file = join(tmp(), 'sub', 'settings.json');
-    await saveSettings(file, { folders: ['D:\\设计\\板子', 'E:\\另一个'], kicadCliPath: 'D:\\Kicad\\bin\\kicad-cli.exe', reducedEffects: true, language: 'zh', sound: false });
-    expect(await loadSettings(file)).toEqual({ folders: ['D:\\设计\\板子', 'E:\\另一个'], kicadCliPath: 'D:\\Kicad\\bin\\kicad-cli.exe', reducedEffects: true, language: 'zh', sound: false });
+    await saveSettings(file, { folders: ['D:\\设计\\板子', 'E:\\另一个'], kicadCliPath: 'D:\\Kicad\\bin\\kicad-cli.exe', jlcCliPath: 'D:\\lceda-pro\\lceda-pro.exe', reducedEffects: true, language: 'zh', sound: false });
+    expect(await loadSettings(file)).toEqual({ folders: ['D:\\设计\\板子', 'E:\\另一个'], kicadCliPath: 'D:\\Kicad\\bin\\kicad-cli.exe', jlcCliPath: 'D:\\lceda-pro\\lceda-pro.exe', reducedEffects: true, language: 'zh', sound: false });
     expect(() => readFileSync(`${file}.tmp`)).toThrow();
   });
 
@@ -36,9 +36,17 @@ describe('desktop settings', () => {
     expect(sanitizeSettings({ language: 'fr' }, { ...DEFAULT_SETTINGS, language: 'zh' }).language).toBe('zh');
     expect(sanitizeSettings({ language: 'zh' }).language).toBe('zh');
     expect(sanitizeSettings({ folders: ['a'] }).language).toBe('en'); // old settings file without the field
-    expect(sanitizeSettings({ folders: [] }, { folders: ['x'], kicadCliPath: null, reducedEffects: true, language: 'zh', sound: false })).toEqual({ folders: [], kicadCliPath: null, reducedEffects: true, language: 'zh', sound: false });
+    expect(sanitizeSettings({ folders: [] }, { folders: ['x'], kicadCliPath: null, jlcCliPath: null, reducedEffects: true, language: 'zh', sound: false })).toEqual({ folders: [], kicadCliPath: null, jlcCliPath: null, reducedEffects: true, language: 'zh', sound: false });
   });
 
+  it('keeps a JLC EDA client path only when it is a non-blank string, or null', () => {
+    expect(DEFAULT_SETTINGS.jlcCliPath).toBeNull();
+    expect(sanitizeSettings({ jlcCliPath: '  D:\\lceda-pro\\lceda-pro.exe ' }).jlcCliPath).toBe('D:\\lceda-pro\\lceda-pro.exe');
+    expect(sanitizeSettings({ jlcCliPath: '   ' }).jlcCliPath).toBeNull();
+    expect(sanitizeSettings({ jlcCliPath: 5 }).jlcCliPath).toBeNull();
+    expect(sanitizeSettings({ jlcCliPath: null }, { ...DEFAULT_SETTINGS, jlcCliPath: 'x' }).jlcCliPath).toBeNull();
+    expect(sanitizeSettings({}, { ...DEFAULT_SETTINGS, jlcCliPath: 'x' }).jlcCliPath).toBe('x');
+  });
   it('defaults sound to true and validates its type', () => {
     expect(DEFAULT_SETTINGS.sound).toBe(true);
     expect(sanitizeSettings({ folders: ['a'] }).sound).toBe(true);

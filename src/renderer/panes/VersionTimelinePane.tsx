@@ -177,6 +177,30 @@ export function VersionTimelinePane({ wb }: { wb: DesktopWorkbench }) {
   const [manual, setManual] = useState<Record<string, boolean>>({});
   const [backing, setBacking] = useState(false);
   const [backupText, setBackupText] = useState<string | null>(null);
+  const [jlcBacking, setJlcBacking] = useState(false);
+  const [jlcBackupText, setJlcBackupText] = useState<string | null>(null);
+  const runJlcBackup = async () => {
+    setJlcBacking(true);
+    setJlcBackupText(null);
+    try {
+      const r = await wb.backupJlc();
+      const count = (...s: string[]) => r.filter((x) => s.includes(x.status)).length;
+      const waiting = r.filter((x) => x.error?.code === "EDITOR_RUNNING");
+      setJlcBackupText(
+        [
+          S.jlc.backupResult
+            .replace("{created}", String(count("created")))
+            .replace("{same}", String(count("duplicate")))
+            .replace("{failed}", String(count("error", "parse-error") - waiting.length)),
+          waiting.length > 0 ? S.jlc.errors.EDITOR_RUNNING : "",
+        ]
+          .filter((x) => x !== "")
+          .join(" "),
+      );
+    } finally {
+      setJlcBacking(false);
+    }
+  };
   const runBackup = async () => {
     setBacking(true);
     setBackupText(null);
@@ -256,7 +280,11 @@ export function VersionTimelinePane({ wb }: { wb: DesktopWorkbench }) {
             </span>
           )}
           {": "}
-          {n.code ? kicadErrorText(S.kicad.errors, { code: n.code, message: n.message, detail: n.detail }) : n.message}{" "}
+          {n.code?.startsWith("jlc:")
+            ? kicadErrorText(S.jlc.errors, { code: n.code.slice(4), message: n.message, detail: n.detail })
+            : n.code
+              ? kicadErrorText(S.kicad.errors, { code: n.code, message: n.message, detail: n.detail })
+              : n.message}{" "}
           <button type="button" className="btn" onClick={() => wb.dismissNotice(n.id)}>
             {S.desktop.dismiss}
           </button>
@@ -281,6 +309,27 @@ export function VersionTimelinePane({ wb }: { wb: DesktopWorkbench }) {
             </button>
           </div>
           {backupText ? <p className="dim">{backupText}</p> : null}
+        </div>
+      ) : null}
+      {wb.jlcProjects.length > 0 ? (
+        <div className="vt-kicad">
+          <h3 className="section-title">{S.jlc.projects}</h3>
+          <ul className="vt-folders" aria-label={S.jlc.projects}>
+            {wb.jlcProjects.map((p) => (
+              <li key={p.file}>
+                <span className={`badge badge-${p.state === "error" ? "error" : p.state === "closed" ? "info" : "warn"}`}>{S.jlc.states[p.state]}</span>
+                <span className="vt-folder-path" title={p.file}>
+                  {p.name}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="actions">
+            <button type="button" className="btn" disabled={jlcBacking} onClick={() => void runJlcBackup()}>
+              {jlcBacking ? S.jlc.backupRunning : S.jlc.backupNow}
+            </button>
+          </div>
+          {jlcBackupText ? <p className="dim">{jlcBackupText}</p> : null}
         </div>
       ) : null}
       <h3 className="section-title">{S.projects.title}</h3>

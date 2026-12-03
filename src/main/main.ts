@@ -36,6 +36,9 @@ import type {
   KicadBackupResult,
   KicadError,
   KicadStatus,
+  JlcBackupResult,
+  JlcError,
+  JlcStatus,
 } from './bridge';
 import { IPC, MAX_IPC_TEXT } from './channels';
 import { DEFAULT_SETTINGS, loadSettings, MAX_FOLDERS, sanitizeSettings, saveSettings } from './settings';
@@ -44,6 +47,10 @@ import { checkKicadCli, exportKicadNetlist, findKicadCli } from '../node/kicadCl
 import type { FoundCli, KicadCliInfo, KicadResult } from '../node/kicadCli';
 import { KicadProjectWatcher } from '../node/kicadProject';
 import type { ExportFn, KicadProjectInfo } from '../node/kicadProject';
+import { checkJlcCli, exportJlcNetlist, findJlcCli } from '../node/jlcCli';
+import type { FoundJlcCli, JlcCliInfo, JlcResult } from '../node/jlcCli';
+import { JlcProjectWatcher, findJlcProjects } from '../node/jlcProject';
+import type { ExportFn as JlcExportFn, JlcProjectInfo } from '../node/jlcProject';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PRELOAD = join(HERE, 'preload.cjs');
@@ -68,6 +75,11 @@ const kicadWatchers = new Map<string, KicadProjectWatcher[]>();
 /** The kicad-cli that was found and checked; null until then, and again after a failure. */
 let kicadCli: (KicadCliInfo & { source: FoundCli['source'] }) | null = null;
 let kicadCliError: KicadError | null = null;
+/** JLC EDA projects found in the watched folders, by folder. */
+const jlcWatchers = new Map<string, JlcProjectWatcher[]>();
+/** The JLC EDA client that was found and checked; null until then, and again after a failure. */
+let jlcCli: (JlcCliInfo & { source: FoundJlcCli['source'] }) | null = null;
+let jlcCliError: JlcError | null = null;
 let worker: WorkerClient | null = null;
 let settings: DesktopSettings = { ...DEFAULT_SETTINGS };
 let settingsFile = '';
@@ -195,6 +207,7 @@ async function startFolder(folder: string, s: SnapshotStore): Promise<void> {
   });
   watchers.set(key, { folder, fw });
   await startKicadProjects(folder, s);
+  await startJlcProjects(folder, s);
 }
 
 // ---- KiCad -------------------------------------------------------------------------------------------------
@@ -331,12 +344,135 @@ async function chooseKicadCli(): Promise<KicadStatus> {
   return kicadStatus();
 }
 
+// ---- JLC EDA -----------------------------------------------------------------------------------------------
+
+function jlcInfos(): JlcProjectInfo[] {
+  return [...jlcWatchers.values()].flat().map((w) => w.info);
+}
+
+function sendJlcState(): void {
+  send({ type: 'jlc-state', projects: jlcInfos() });
+}
+
+/** Finds and checks the JLC EDA client (cached after success). A failure is remembered for the status but not cached. */
+async function resolveJlcCli(force = false): Promise<JlcResult<JlcCliInfo & { source: FoundJlcCli['source'] }>> {
+  if (!force && jlcCli) return { ok: true, value: jlcCli };
+  const found = await findJlcCli({ savedPath: settings.jlcCliPath });
+  if (!found) {
+    jlcCli = null;
+    jlcCliError = {
+      code: 'NOT_FOUND',
+      message: 'JLC EDA (lceda-pro.exe / easyeda-pro.exe) was not found. Install JLC EDA Pro 4.1.70 or newer, or choose the file in the settings.',
+    };
+    return { ok: false, error: jlcCliError };
+  }
+  const checked = await checkJlcCli(found.path);
+  if (!checked.ok) {
+    jlcCli = null;
+    jlcCliError = checked.error;
+    return checked;
+  }
+  jlcCli = { ...checked.value, source: found.source };
+  jlcCliError = null;
+  return { ok: true, value: jlcCli };
+}
+
+/** Exports one project through the JLC EDA client; a failure to start it makes the next export look for the program again. */
+const exportForJlc: JlcExportFn = async (projectFile) => {
+  const cli = await resolveJlcCli();
+  if (!cli.ok) return cli;
+  const r = await exportJlcNetlist(cli.value.path, projectFile);
+  if (!r.ok && (r.error.code === 'NOT_FOUND' || r.error.code === 'NOT_EXECUTABLE')) jlcCli = null;
+  return r;
+};
+
+async function jlcStatus(): Promise<JlcStatus> {
+  if (!jlcCli && !jlcCliError) await resolveJlcCli();
+  return {
+    cli: jlcCli ? { path: jlcCli.path, version: jlcCli.version, source: jlcCli.source } : null,
+    error: jlcCli ? null : jlcCliError,
+    savedPath: settings.jlcCliPath,
+    projects: jlcInfos(),
+  };
+}
+
+async function startJlcProjects(folder: string, s: SnapshotStore): Promise<void> {
+  const refs = await findJlcProjects(folder);
+  const started: JlcProjectWatcher[] = [];
+  jlcWatchers.set(folderKey(folder), started);
+  for (const ref of refs) {
+    try {
+      started.push(
+        await JlcProjectWatcher.start(ref.file, exportForJlc, (file, text) => s.addVersion(file, text), {
+          onState: () => sendJlcState(),
+          onVersion: (meta, warnings) => {
+            send({ type: 'version', meta, warnings });
+            void notifyVersion(s, meta);
+          },
+          onSkipped: (skipped) => send({ type: 'skipped', ...skipped }),
+          onError: (error, project) => {
+            console.error(`[main] JLC EDA export of ${project} failed: ${error.code}: ${error.message}`);
+            send({ type: 'jlc-error', project, error });
+          },
+        }),
+      );
+    } catch (e) {
+      console.error(`[main] cannot follow the JLC EDA project ${ref.name}:`, e);
+    }
+  }
+  sendJlcState();
+}
+
+async function stopJlcProjects(key: string): Promise<void> {
+  const list = jlcWatchers.get(key) ?? [];
+  jlcWatchers.delete(key);
+  for (const w of list) {
+    try {
+      await w.stop();
+    } catch (e) {
+      console.error(`[main] stopping the JLC EDA project ${w.name} failed:`, e);
+    }
+  }
+}
+
+async function backupJlcNow(): Promise<JlcBackupResult[]> {
+  const out: JlcBackupResult[] = [];
+  for (const w of [...jlcWatchers.values()].flat()) {
+    const r = await w.snapshotNow();
+    out.push({ project: w.name, status: r.status, ...(r.error ? { error: r.error } : {}) });
+  }
+  return out;
+}
+
+async function chooseJlcCli(): Promise<JlcStatus> {
+  const opts = {
+    title: 'lceda-pro.exe / easyeda-pro.exe',
+    properties: ['openFile' as const],
+    filters: [{ name: 'JLC EDA', extensions: ['exe'] }, { name: 'All files', extensions: ['*'] }],
+  };
+  const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+  const picked = r.canceled ? undefined : r.filePaths[0];
+  if (!picked) return jlcStatus();
+  const checked = await checkJlcCli(picked);
+  if (!checked.ok) {
+    // The choice does not work: keep the old setting and show why.
+    return { ...(await jlcStatus()), error: checked.error };
+  }
+  settings = { ...settings, jlcCliPath: picked };
+  await saveSettings(settingsFile, settings);
+  jlcCli = null;
+  jlcCliError = null;
+  await resolveJlcCli(true);
+  return jlcStatus();
+}
+
 function watchState(s: SnapshotStore, extra: Warning[] = []): WatchState {
   return {
     folders: [...watchers.values()].map((w) => w.folder),
     unavailable: settings.folders.filter((f) => !watchers.has(folderKey(f))),
     storeDir,
     kicadProjects: kicadInfos(),
+    jlcProjects: jlcInfos(),
     versions: s.listVersions(),
     projects: s.listProjects(),
     warnings: [...s.warnings, ...extra],
@@ -377,6 +513,8 @@ async function removeFolder(folder: unknown): Promise<WatchState> {
   if (entry) await entry.fw.stop();
   await stopKicadProjects(key);
   sendKicadState();
+  await stopJlcProjects(key);
+  sendJlcState();
   const warnings: Warning[] = [];
   await saveFolderList(
     settings.folders.filter((f) => folderKey(f) !== key),
@@ -562,6 +700,23 @@ function registerIpc(): void {
     return kicadStatus();
   });
   handle(IPC.backupKicadNow, backupKicadNow);
+  handle(IPC.getJlcStatus, jlcStatus);
+  handle(IPC.chooseJlcCli, chooseJlcCli);
+  handle(IPC.clearJlcCliPath, async () => {
+    settings = { ...settings, jlcCliPath: null };
+    await saveSettings(settingsFile, settings);
+    jlcCli = null;
+    jlcCliError = null;
+    await resolveJlcCli(true);
+    return jlcStatus();
+  });
+  handle(IPC.recheckJlc, async () => {
+    jlcCli = null;
+    jlcCliError = null;
+    await resolveJlcCli(true);
+    return jlcStatus();
+  });
+  handle(IPC.backupJlcNow, backupJlcNow);
   handle(IPC.getAiConfig, aiView);
   handle(IPC.setAiConfig, setAiConfig);
   handle(IPC.aiReview, aiReview);
@@ -668,6 +823,7 @@ function cleanup(): Promise<void> {
   if (!cleanupPromise) {
     cleanupPromise = (async () => {
       for (const key of [...kicadWatchers.keys()]) await stopKicadProjects(key);
+      for (const key of [...jlcWatchers.keys()]) await stopJlcProjects(key);
       const entries = [...watchers.values()];
       watchers.clear();
       for (const { folder, fw } of entries) {
