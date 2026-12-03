@@ -1,5 +1,5 @@
 // Electron main process: window, IPC, folder watcher, snapshot store, worker thread, graceful quit.
-import { app, BrowserWindow, clipboard, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
 import { rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, sep } from 'node:path';
@@ -30,6 +30,9 @@ const WORKER = app.isPackaged
   ? join(HERE, 'worker.js').replace(`app.asar${sep}`, `app.asar.unpacked${sep}`)
   : join(HERE, 'worker.js');
 const RENDERER_HTML = join(HERE, '..', 'web', 'index.html');
+
+/** Must equal the renderer header height (.crt.desktop .app-header in crt.css). */
+const TITLE_BAR_HEIGHT = 36;
 
 let win: BrowserWindow | null = null;
 let watcher: FolderWatcher | null = null;
@@ -249,6 +252,9 @@ function createWindow(): void {
     height: 900,
     title: 'SPICE Rewind',
     backgroundColor: '#0b0702',
+    // Integrated amber CRT title bar: native caption buttons are drawn over the renderer header.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#0b0702', symbolColor: '#ffb000', height: TITLE_BAR_HEIGHT },
     show: false,
     webPreferences: {
       preload: PRELOAD,
@@ -308,6 +314,7 @@ app
     if (process.platform === 'win32') app.setAppUserModelId('dev.spicerewind.app');
     settingsFile = join(app.getPath('userData'), 'settings.json');
     settings = await loadSettings(settingsFile);
+    Menu.setApplicationMenu(null);
     registerIpc();
     createWindow();
   })

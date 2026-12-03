@@ -36,8 +36,10 @@ const RELEASES_URL = "https://github.com/jmvbj/spice-rewind/releases/latest";
 function Shell({ children, sound, notice, showLinks }: ShellProps) {
   const S = useStrings();
   const [reduced, setReduced] = useState(false);
+  // Desktop mode (preload bridge present) uses the integrated title bar; the web build is unchanged.
+  const desktop = typeof window !== "undefined" && window.spiceRewind !== undefined;
   return (
-    <div className={`crt${reduced ? " crt-reduced" : ""}`}>
+    <div className={`crt${reduced ? " crt-reduced" : ""}${desktop ? " desktop" : ""}`}>
       <header className="app-header">
         <h1 className="brand">
           {S.product}

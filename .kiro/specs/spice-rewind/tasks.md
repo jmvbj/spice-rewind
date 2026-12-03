@@ -253,16 +253,27 @@ Environment notes (Windows PowerShell):
     - Set the Vite `base` and add a `build:web` script producing a static bundle that includes the bundled samples.
     - _Requirements: 13.4_
 
-- [ ] 20. Documentation, deploy and submission material
+- [x] 20. Documentation, deploy and submission material
   - [x] 20.1 Write the README
     - Create English `README.md`: what the product is and is not, install and run, CLI usage with pipes, MCP setup, Windows SmartScreen instructions ("More info" then "Run anyway") for the unsigned portable exe, and how Kiro specs, steering, hooks and MCP were used to build it. Link `.kiro/specs/spice-rewind/`.
     - _Requirements: 13.5, 13.7_
-  - [-] 20.2 Add GitHub Pages deploy and Release automation
+  - [x] 20.2 Add GitHub Pages deploy and Release automation
     - Create `.github/workflows/pages.yml` that builds and deploys the web demo to GitHub Pages, and `docs/release.md` plus a `scripts/release.ps1` that builds the portable exe and runs `gh release create` with the exe attached.
     - _Requirements: 13.4, 13.5_
   - [x] 20.3 Write the demo video script and Devpost text
     - Create `docs/demo-script.md` (a timed 3-minute script: problem, drop two samples, IO1/R13 diff, audit, copy AI pack, Kiro MCP review, close) and `docs/devpost.md` (inspiration, what it does, how it was built with Kiro, challenges, accomplishments, what's next, Resurrection category fit).
     - _Requirements: 13.3_
+
+- [ ] 21. Desktop window chrome polish (amber CRT title bar)
+  - [-] 21.1 Replace the default Electron title bar and menu
+    - In `src/main/main.ts` remove the default application menu with `Menu.setApplicationMenu(null)`. Keep essential shortcuts working: Ctrl+R reload only in dev, Ctrl+Shift+I devtools only when the app is not packaged, and copy/paste/cut/select-all in inputs through a minimal role-based context menu or edit roles without a visible menu bar.
+    - Create the `BrowserWindow` with `titleBarStyle: 'hidden'` and `titleBarOverlay` set to the CRT colors (`color: '#0b0702'`, `symbolColor: '#ffb000'`, `height` equal to the renderer header height), so minimize, maximize and close remain native Windows caption buttons.
+    - In the renderer, make the header a drag region (`-webkit-app-region: drag`) and set interactive controls inside it to `no-drag`. Reserve right-side space for the caption buttons in desktop mode only (for example via a `desktop` class or `env(titlebar-area-width)`); the web build stays unchanged.
+    - _Requirements: 14.1_
+  - [ ] 21.2 Add an app icon
+    - Create a small Node script (for example `scripts/makeIcon.mjs`) with no new dependencies that generates an amber CRT-style icon (a phosphor "SR" or waveform on black) as `build/icon.png` (512x512) and a multi-size `build/icon.ico`. Add the script to `package.json` only as an npm script, and commit the generated files.
+    - Use the icon for the `BrowserWindow` (`icon` option in `src/main/main.ts`) and in `electron-builder.yml` (`win.icon: build/icon.ico`); make sure the `build/` directory is included in packaging as needed.
+    - _Requirements: 13.4_
 
 ## Notes
 
@@ -307,7 +318,9 @@ Environment notes (Windows PowerShell):
     { "id": 27, "tasks": ["17.2"] },
     { "id": 28, "tasks": ["18.1"] },
     { "id": 29, "tasks": ["19.1", "19.2"] },
-    { "id": 30, "tasks": ["20.1", "20.2", "20.3"] }
+    { "id": 30, "tasks": ["20.1", "20.2", "20.3"] },
+    { "id": 31, "tasks": ["21.1"] },
+    { "id": 32, "tasks": ["21.2"] }
   ]
 }
 ```

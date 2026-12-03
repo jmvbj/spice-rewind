@@ -79,6 +79,33 @@ body {
   background: var(--bg-pane);
 }
 
+/* Desktop: the header is the title bar (native caption buttons are drawn by titleBarOverlay). */
+.crt.desktop { padding-top: 0; gap: 0; row-gap: 12px; }
+.crt.desktop .app-header {
+  flex-wrap: nowrap;
+  align-items: center;
+  height: 36px;
+  margin: 0 -12px;
+  padding: 0 12px;
+  gap: 16px;
+  border: 0;
+  border-bottom: 1px solid var(--fg-dim);
+  background: var(--bg);
+  overflow: hidden;
+  -webkit-app-region: drag;
+  /* leave room for the minimize/maximize/close buttons */
+  padding-right: calc(100vw - env(titlebar-area-width, 100vw) + 12px);
+}
+.crt.desktop .app-header .brand { font-size: 15px; white-space: nowrap; }
+.crt.desktop .app-header .tagline { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.crt.desktop .app-header .toggle,
+.crt.desktop .app-header label,
+.crt.desktop .app-header button,
+.crt.desktop .app-header a,
+.crt.desktop .app-header input,
+.crt.desktop .app-header select { -webkit-app-region: no-drag; white-space: nowrap; }
+.crt.desktop .notice-line { margin-bottom: 0; }
+
 .brand { margin: 0; font-size: 20px; letter-spacing: 0.2em; font-weight: 700; }
 .tagline { margin: 0; color: var(--fg-dim); flex: 1; }
 .toggle { cursor: pointer; color: var(--fg-dim); }
