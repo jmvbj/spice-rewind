@@ -126,6 +126,8 @@ export interface FindOptions {
   env?: NodeJS.ProcessEnv;
   deps?: FsDeps;
   platform?: NodeJS.Platform;
+  /** Install folders that KiCad's installer recorded in the registry (the folder that contains in). */
+  installDirs?: string[];
 }
 
 export interface FoundCli {
@@ -175,6 +177,11 @@ export function findKicadCli(opts: FindOptions = {}): FoundCli | null {
   for (const dir of pathVar.split(delimiter).filter((d) => d !== '')) {
     const candidate = `${dir.replace(/[\\/]+$/, '')}${sep}${exe}`;
     if (deps.exists(candidate)) return { path: candidate, source: 'path' };
+  }
+
+  for (const dir of opts.installDirs ?? []) {
+    const candidate = `${dir.replace(/[\\/]+$/, '')}${sep}bin${sep}${exe}`;
+    if (deps.exists(candidate)) return { path: candidate, source: 'installed' };
   }
 
   const roots: string[] = [];

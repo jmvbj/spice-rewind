@@ -48,6 +48,7 @@ import type { FoundCli, KicadCliInfo, KicadResult } from '../node/kicadCli';
 import { KicadProjectWatcher } from '../node/kicadProject';
 import type { ExportFn, KicadProjectInfo } from '../node/kicadProject';
 import { checkJlcCli, exportJlcNetlist, findJlcCli } from '../node/jlcCli';
+import { registryInstallDirs } from '../node/installLocations';
 import type { FoundJlcCli, JlcCliInfo, JlcResult } from '../node/jlcCli';
 import { JlcProjectWatcher, findJlcProjects } from '../node/jlcProject';
 import type { ExportFn as JlcExportFn, JlcProjectInfo } from '../node/jlcProject';
@@ -223,7 +224,7 @@ function sendKicadState(): void {
 /** Finds and checks kicad-cli (cached after success). A failure is remembered for the status but not cached. */
 async function resolveKicadCli(force = false): Promise<KicadResult<KicadCliInfo & { source: FoundCli['source'] }>> {
   if (!force && kicadCli) return { ok: true, value: kicadCli };
-  const found = findKicadCli({ savedPath: settings.kicadCliPath });
+  const found = findKicadCli({ savedPath: settings.kicadCliPath, installDirs: await registryInstallDirs() });
   if (!found) {
     kicadCli = null;
     kicadCliError = {

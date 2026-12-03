@@ -241,3 +241,33 @@ describe.skipIf(!realAvailable)('with a real kicad-cli and project', () => {
     expect(again.ok && again.value).toBe(r.value);
   }, 60000);
 });
+
+describe('findKicadCli with install folders from the registry', () => {
+  const win = 'win32' as const;
+  it('finds KiCad in a folder that is not under Program Files or a drive root', () => {
+    const fs = fakeFs(['E:\\Software\\Tools\\KiCad\\bin\\kicad-cli.exe']);
+    expect(findKicadCli({ deps: fs, env: {}, platform: win, installDirs: ['D:\\other\\', 'E:\\Software\\Tools\\KiCad\\'] })).toEqual({
+      path: 'E:\\Software\\Tools\\KiCad\\bin\\kicad-cli.exe',
+      source: 'installed',
+    });
+  });
+  it('ignores install folders without kicad-cli and still prefers the saved path', () => {
+    const fs = fakeFs(['E:\\mine\\kicad-cli.exe', 'D:\\K\\bin\\kicad-cli.exe']);
+    expect(findKicadCli({ deps: fs, env: {}, platform: win, installDirs: ['C:\\nothing'] })).toBeNull();
+    expect(findKicadCli({ savedPath: 'E:\\mine\\kicad-cli.exe', deps: fs, env: {}, platform: win, installDirs: ['D:\\K'] })?.source).toBe('setting');
+  });
+});
+
+describe('real registry', () => {
+  it('lists install folders from the uninstall entries, and finds every installed client in them', async () => {
+    const { registryInstallDirs } = await import('../../src/node/installLocations');
+    const dirs = await registryInstallDirs();
+    expect(Array.isArray(dirs)).toBe(true);
+    for (const d of dirs) expect(typeof d).toBe('string');
+    // On a computer where KiCad is installed by its installer, its folder is among them.
+    const withKicad = dirs.filter((d) => existsSync(join(d, 'bin', 'kicad-cli.exe')));
+    if (process.platform === 'win32' && withKicad.length > 0) {
+      expect(findKicadCli({ env: {}, installDirs: dirs })?.path.toLowerCase()).toContain('kicad-cli.exe');
+    }
+  });
+});

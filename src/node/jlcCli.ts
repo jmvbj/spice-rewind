@@ -2,11 +2,14 @@
 // Node-only (child process, files, registry query). Never throws: failures are returned as { ok: false, error }.
 // Runs with the current user's rights, never through a shell, works on a temporary copy of the project and
 // never touches an editor window that the user has open.
-import { execFile } from 'node:child_process';
 import { cp, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, extname, join } from 'node:path';
-import { realFsDeps, runFile, systemTool } from './kicadCli';
+import { realFsDeps, runFile } from './kicadCli';
+import { registryInstallDirs } from './installLocations';
+import type { RegQueryFn } from './installLocations';
+export { decodeRegOutput, parseRegValues, realRegQuery } from './installLocations';
+export type { RegQueryFn } from './installLocations';
 import type { FsDeps, RunFn, RunResult } from './kicadCli';
 
 export type JlcErrorCode =
@@ -59,59 +62,6 @@ export function isJlcProjectFile(name: string): boolean {
 
 // ---- finding the client ---------------------------------------------------------------------------------------
 
-/** Reads values from the Windows uninstall registry; returns the raw `reg query` text ('' when nothing matches). */
-export type RegQueryFn = (hive: 'HKLM64' | 'HKLM32' | 'HKCU', valueName: string) => Promise<string>;
-
-const UNINSTALL_KEY = '\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
-
-/** `reg.exe` writes in the console code page; try UTF-8, then GBK (Chinese Windows), then Latin-1. */
-export function decodeRegOutput(buf: Buffer): string {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buf);
-  } catch {
-    // not UTF-8: try the next one
-  }
-  try {
-    return new TextDecoder('gbk').decode(buf);
-  } catch {
-    return buf.toString('latin1');
-  }
-}
-
-export const realRegQuery: RegQueryFn = (hive, valueName) =>
-  new Promise<string>((resolve) => {
-    const key = (hive === 'HKCU' ? 'HKCU' : 'HKLM') + UNINSTALL_KEY;
-    const args = ['query', key, '/s', '/v', valueName];
-    if (hive === 'HKLM64') args.push('/reg:64');
-    if (hive === 'HKLM32') args.push('/reg:32');
-    execFile(
-      systemTool('reg.exe'),
-      args,
-      { shell: false, windowsHide: true, timeout: 15_000, maxBuffer: 16 * 1024 * 1024, encoding: 'buffer' },
-      (err, stdout) => {
-        // Exit code 1 means "no match": not an error here.
-        if (err && (err as { code?: unknown }).code !== 1) {
-          resolve('');
-          return;
-        }
-        resolve(decodeRegOutput(Buffer.isBuffer(stdout) ? stdout : Buffer.from(String(stdout))));
-      },
-    );
-  });
-
-/** The values of one registry value name in `reg query /s` output. */
-export function parseRegValues(text: string, valueName: string): string[] {
-  const escaped = valueName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(`^\\s+${escaped}\\s+REG_(?:EXPAND_)?SZ\\s+(.*)$`, 'i');
-  const out: string[] = [];
-  for (const line of text.split(/\r?\n/)) {
-    const m = re.exec(line);
-    const v = m?.[1]?.trim().replace(/^"(.*)"$/, '$1');
-    if (v) out.push(v);
-  }
-  return out;
-}
-
 export interface FindJlcOptions {
   /** Path chosen by the user in the settings; used first when the file exists. */
   savedPath?: string | null;
@@ -156,20 +106,9 @@ export async function findJlcCli(opts: FindJlcOptions = {}): Promise<FoundJlcCli
   }
 
   if (win) {
-    const query = opts.regQuery ?? realRegQuery;
-    for (const hive of ['HKLM64', 'HKLM32', 'HKCU'] as const) {
-      for (const valueName of ['InstallLocation', 'Inno Setup: App Path']) {
-        let text = '';
-        try {
-          text = await query(hive, valueName);
-        } catch (e) {
-          console.error(`jlcCli: registry query failed: ${e instanceof Error ? e.message : String(e)}`);
-        }
-        for (const dir of parseRegValues(text, valueName)) {
-          const hit = inDir(dir);
-          if (hit) return { path: hit, source: 'registry' };
-        }
-      }
+    for (const dir of await registryInstallDirs(opts.regQuery)) {
+      const hit = inDir(dir);
+      if (hit) return { path: hit, source: 'registry' };
     }
   }
 
