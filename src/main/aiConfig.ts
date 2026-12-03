@@ -17,9 +17,9 @@ export interface AiSettings {
 export const DEFAULT_AI_SETTINGS: AiSettings = { provider: DEFAULT_PROVIDER, customBaseUrl: '', models: {} };
 
 export interface KeyCipher {
-  isAvailable(): boolean;
-  encrypt(plain: string): Buffer;
-  decrypt(data: Buffer): string;
+  isAvailable(): boolean | Promise<boolean>;
+  encrypt(plain: string): Buffer | Promise<Buffer>;
+  decrypt(data: Buffer): string | Promise<string>;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -101,8 +101,8 @@ export async function saveAiSettings(file: string, settings: AiSettings): Promis
 
 /** Encrypts and stores the key. Throws when secure storage is unavailable (the key is never written in plain text). */
 export async function saveApiKey(file: string, key: string, cipher: KeyCipher): Promise<void> {
-  if (!cipher.isAvailable()) throw new Error('Secure key storage is not available on this system');
-  await atomicWrite(file, cipher.encrypt(key));
+  if (!(await cipher.isAvailable())) throw new Error('Secure key storage is not available on this system');
+  await atomicWrite(file, await cipher.encrypt(key));
 }
 
 export async function clearApiKey(file: string): Promise<void> {
@@ -130,6 +130,6 @@ export async function loadApiKey(file: string, cipher: KeyCipher): Promise<strin
     if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') return null;
     throw e;
   }
-  if (!cipher.isAvailable()) throw new Error('Secure key storage is not available on this system');
+  if (!(await cipher.isAvailable())) throw new Error('Secure key storage is not available on this system');
   return cipher.decrypt(data);
 }

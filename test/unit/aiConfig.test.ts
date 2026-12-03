@@ -118,3 +118,21 @@ describe('api key storage', () => {
     await expect(loadApiKey(f, cipher(false))).rejects.toThrow(/not available/);
   });
 });
+
+describe('api key storage with an asynchronous cipher (Electron safeStorage is async)', () => {
+  const asyncCipher: KeyCipher = {
+    isAvailable: async () => true,
+    encrypt: async (s) => Buffer.from(Buffer.from(s, 'utf8').reverse()),
+    decrypt: async (b) => Buffer.from(b).reverse().toString('utf8'),
+  };
+  it('round-trips and never writes the key in plain text', async () => {
+    const f = join(tmp(), 'key.bin');
+    await saveApiKey(f, 'sk-async', asyncCipher);
+    expect(readFileSync(f).toString('utf8')).not.toContain('sk-async');
+    expect(await loadApiKey(f, asyncCipher)).toBe('sk-async');
+  });
+  it('refuses when the asynchronous availability check says no', async () => {
+    const f = join(tmp(), 'key.bin');
+    await expect(saveApiKey(f, 'k', { ...asyncCipher, isAvailable: async () => false })).rejects.toThrow(/not available/);
+  });
+});

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FolderWatcher, readWithRetry } from '../../src/node/watcher';
@@ -104,6 +104,34 @@ describe('FolderWatcher restart', () => {
       await second.stop();
       expect(created).toEqual([]);
       expect(skippedReasons).toEqual(['duplicate', 'duplicate']);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 30000);
+});
+describe('FolderWatcher initial scan order', () => {
+  it('creates versions of existing files oldest first by modification time, not by file name', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'spicerewind-order-'));
+    const SAMPLE_C = join(__dirname, '..', '..', 'samples', 'versionC.net');
+    const created: SnapshotMeta[] = [];
+    try {
+      // File names sort a < b < c, modification times run the other way round: c oldest, a newest.
+      await copyFile(SAMPLE_A, join(dir, 'a.net'));
+      await copyFile(SAMPLE_B, join(dir, 'b.net'));
+      await copyFile(SAMPLE_C, join(dir, 'c.net'));
+      const day = 24 * 3600 * 1000;
+      await utimes(join(dir, 'a.net'), new Date(Date.now() - 1 * day), new Date(Date.now() - 1 * day));
+      await utimes(join(dir, 'b.net'), new Date(Date.now() - 2 * day), new Date(Date.now() - 2 * day));
+      await utimes(join(dir, 'c.net'), new Date(Date.now() - 3 * day), new Date(Date.now() - 3 * day));
+      const w = await FolderWatcher.start(
+        dir,
+        { onVersion: (m) => created.push(m) },
+        { stabilityThresholdMs: 150, pollIntervalMs: 50, debounceMs: 20 },
+      );
+      await waitFor(() => created.length === 3);
+      await w.stop();
+      expect(created.map((m) => m.sourceName)).toEqual(['c.net', 'b.net', 'a.net']);
+      expect(created.map((m) => m.seq)).toEqual([1, 2, 3]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

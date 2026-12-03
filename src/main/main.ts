@@ -60,9 +60,13 @@ let aiConfigFile = '';
 let aiSettings: AiSettings = { ...DEFAULT_AI_SETTINGS };
 // Electron safeStorage (Windows DPAPI); the key is only ever decrypted inside the main process.
 const keyCipher: KeyCipher = {
-  isAvailable: () => safeStorage.isEncryptionAvailable(),
-  encrypt: (plain) => safeStorage.encryptString(plain),
-  decrypt: (data) => safeStorage.decryptString(data),
+  isAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
+  encrypt: (plain) => safeStorage.encryptStringAsync(plain),
+  decrypt: async (data) => {
+    const r = await safeStorage.decryptStringAsync(data);
+    if (r.shouldReEncrypt) console.warn('[main] the OS key protecting the stored AI key changed; saving the key again refreshes it');
+    return r.result;
+  },
 };
 let cleanedUp = false;
 let cleanupPromise: Promise<void> | null = null;
@@ -269,7 +273,7 @@ async function aiView(): Promise<AiConfigView> {
     baseUrl: eff.baseUrl,
     model: eff.model,
     keySet: await hasApiKey(aiKeyFileFor(aiSettings.provider)),
-    encryptionAvailable: safeStorage.isEncryptionAvailable(),
+    encryptionAvailable: await keyCipher.isAvailable(),
   };
 }
 

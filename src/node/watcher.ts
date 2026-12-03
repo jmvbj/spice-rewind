@@ -1,5 +1,5 @@
 // Folder watcher: wraps chokidar, reads changed netlists with lock-retry, feeds the SnapshotStore.
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { basename, extname, sep } from 'node:path';
 import { watch as chokidarWatch } from 'chokidar';
 import type { FSWatcher } from 'chokidar';
@@ -71,6 +71,13 @@ export class FolderWatcher {
   private stopped = false;
   /** Files whose last change is older than this existed before watching started (initial scan). */
   private readonly startedAt = Date.now();
+  /**
+   * Files found during the initial scan are collected and then processed oldest first (by modification time),
+   * so versions of a folder that already holds several exports follow the order in which they were saved.
+   */
+  private settled = false;
+  private readonly pendingInitial = new Set<string>();
+  private flushTimer: NodeJS.Timeout | undefined;
 
   constructor(
     readonly folder: string,
@@ -107,6 +114,7 @@ export class FolderWatcher {
         this.callbacks.onError?.(err);
       });
       w.on('ready', () => {
+        this.armFlush();
         this.callbacks.onReady?.();
         resolve();
       });
@@ -119,9 +127,47 @@ export class FolderWatcher {
     if (prev) clearTimeout(prev);
     const t = setTimeout(() => {
       this.timers.delete(filePath);
+      if (!this.settled) {
+        this.pendingInitial.add(filePath);
+        this.armFlush();
+        return;
+      }
       this.queue = this.queue.then(() => this.process(filePath));
     }, this.options.debounceMs ?? 50);
     this.timers.set(filePath, t);
+  }
+
+  /** (Re)starts the timer that ends the initial scan once no more files are being discovered. */
+  private armFlush(): void {
+    if (this.settled || this.stopped) return;
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    const grace =
+      (this.options.stabilityThresholdMs ?? 500) + (this.options.pollIntervalMs ?? 100) + (this.options.debounceMs ?? 50) + 100;
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = undefined;
+      this.flushInitial();
+    }, grace);
+  }
+
+  private flushInitial(): void {
+    if (this.settled || this.stopped) return;
+    this.settled = true;
+    const files = [...this.pendingInitial];
+    this.pendingInitial.clear();
+    this.queue = this.queue.then(async () => {
+      const dated: { filePath: string; mtime: number }[] = [];
+      for (const filePath of files) {
+        try {
+          dated.push({ filePath, mtime: (await stat(filePath)).mtimeMs });
+        } catch (e) {
+          // The file vanished between discovery and processing; process() reports the read error.
+          console.warn(`watcher: cannot stat ${basename(filePath)}: ${e instanceof Error ? e.message : String(e)}`);
+          dated.push({ filePath, mtime: Number.POSITIVE_INFINITY });
+        }
+      }
+      dated.sort((a, b) => a.mtime - b.mtime || (a.filePath < b.filePath ? -1 : a.filePath > b.filePath ? 1 : 0));
+      for (const d of dated) await this.process(d.filePath);
+    });
   }
 
   private async process(filePath: string): Promise<void> {
@@ -160,6 +206,9 @@ export class FolderWatcher {
     this.stopped = true;
     for (const t of this.timers.values()) clearTimeout(t);
     this.timers.clear();
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = undefined;
+    this.pendingInitial.clear();
     const w = this.watcher;
     this.watcher = undefined;
     try {
