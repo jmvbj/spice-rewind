@@ -30,6 +30,8 @@ const WORKER = app.isPackaged
   ? join(HERE, 'worker.js').replace(`app.asar${sep}`, `app.asar.unpacked${sep}`)
   : join(HERE, 'worker.js');
 const RENDERER_HTML = join(HERE, '..', 'web', 'index.html');
+// build/icon.png is packaged inside app.asar (see `files` in electron-builder.yml); dist/main -> ../../build works in dev and packaged.
+const WINDOW_ICON = join(HERE, '..', '..', 'build', 'icon.png');
 
 /** Must equal the renderer header height (.crt.desktop .app-header in crt.css). */
 const TITLE_BAR_HEIGHT = 36;
@@ -251,6 +253,7 @@ function createWindow(): void {
     width: 1400,
     height: 900,
     title: 'SPICE Rewind',
+    icon: WINDOW_ICON,
     backgroundColor: '#0b0702',
     // Integrated amber CRT title bar: native caption buttons are drawn over the renderer header.
     titleBarStyle: 'hidden',

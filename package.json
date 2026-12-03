@@ -12,6 +12,7 @@
   "scripts": {
     "test": "vitest --run",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json --noEmit",
+    "make:icon": "node scripts/makeIcon.mjs",
     "build:web": "vite build",
     "build:pages": "vite build && node scripts/postbuildPages.mjs",
     "build:cli": "vite build -c vite.cli.config.ts",

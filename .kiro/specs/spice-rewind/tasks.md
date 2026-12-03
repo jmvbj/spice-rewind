@@ -265,12 +265,12 @@ Environment notes (Windows PowerShell):
     - _Requirements: 13.3_
 
 - [ ] 21. Desktop window chrome polish (amber CRT title bar)
-  - [-] 21.1 Replace the default Electron title bar and menu
+  - [x] 21.1 Replace the default Electron title bar and menu
     - In `src/main/main.ts` remove the default application menu with `Menu.setApplicationMenu(null)`. Keep essential shortcuts working: Ctrl+R reload only in dev, Ctrl+Shift+I devtools only when the app is not packaged, and copy/paste/cut/select-all in inputs through a minimal role-based context menu or edit roles without a visible menu bar.
     - Create the `BrowserWindow` with `titleBarStyle: 'hidden'` and `titleBarOverlay` set to the CRT colors (`color: '#0b0702'`, `symbolColor: '#ffb000'`, `height` equal to the renderer header height), so minimize, maximize and close remain native Windows caption buttons.
     - In the renderer, make the header a drag region (`-webkit-app-region: drag`) and set interactive controls inside it to `no-drag`. Reserve right-side space for the caption buttons in desktop mode only (for example via a `desktop` class or `env(titlebar-area-width)`); the web build stays unchanged.
     - _Requirements: 14.1_
-  - [ ] 21.2 Add an app icon
+  - [-] 21.2 Add an app icon
     - Create a small Node script (for example `scripts/makeIcon.mjs`) with no new dependencies that generates an amber CRT-style icon (a phosphor "SR" or waveform on black) as `build/icon.png` (512x512) and a multi-size `build/icon.ico`. Add the script to `package.json` only as an npm script, and commit the generated files.
     - Use the icon for the `BrowserWindow` (`icon` option in `src/main/main.ts`) and in `electron-builder.yml` (`win.icon: build/icon.ico`); make sure the `build/` directory is included in packaging as needed.
     - _Requirements: 13.4_

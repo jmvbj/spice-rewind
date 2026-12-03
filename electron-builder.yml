@@ -6,6 +6,7 @@ directories:
 files:
   - dist/main/**
   - dist/web/**
+  - build/icon.png
   - package.json
   - "!**/*.map"
   - "!node_modules"
@@ -18,6 +19,7 @@ asarUnpack:
   - dist/main/chunks/**
   - package.json
 win:
+  icon: build/icon.ico
   target:
     - target: portable
       arch:
