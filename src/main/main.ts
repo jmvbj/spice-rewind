@@ -20,7 +20,8 @@ import type {
   WatchStarted,
 } from './bridge';
 import { IPC, MAX_IPC_TEXT } from './channels';
-import { loadSettings, sanitizeSettings, saveSettings } from './settings';
+import { DEFAULT_SETTINGS, loadSettings, sanitizeSettings, saveSettings } from './settings';
+import { buildVersionNotice, showSystemNotification } from './notify';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PRELOAD = join(HERE, 'preload.cjs');
@@ -30,7 +31,7 @@ const RENDERER_HTML = join(HERE, '..', 'web', 'index.html');
 let win: BrowserWindow | null = null;
 let watcher: FolderWatcher | null = null;
 let worker: WorkerClient | null = null;
-let settings: DesktopSettings = { folder: null, reducedEffects: false, language: 'en' };
+let settings: DesktopSettings = { ...DEFAULT_SETTINGS };
 let settingsFile = '';
 let cleanedUp = false;
 let cleanupPromise: Promise<void> | null = null;
@@ -90,13 +91,35 @@ async function stopWatcher(): Promise<void> {
   if (w) await w.stop();
 }
 
+function focusWindow(): void {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+/** Shows the OS notification for a new snapshot; falls back to an in-window notice. */
+async function notifyVersion(folder: string, meta: SnapshotMeta): Promise<void> {
+  try {
+    const store = await SnapshotStore.open(folder);
+    const text = await buildVersionNotice(store, meta);
+    showSystemNotification(text, focusWindow, () => send({ type: 'notice', text: `${text.title}: ${text.body}` }));
+  } catch (e) {
+    console.error('[main] new-version notification failed:', e);
+    send({ type: 'notice', text: `SPICE Rewind \u2014 version #${meta.seq}: ${meta.sourceName}` });
+  }
+}
+
 async function startWatching(folder: unknown): Promise<WatchStarted> {
   if (typeof folder !== 'string' || folder.trim() === '') throw new Error('Folder path is required');
   const info = await stat(folder);
   if (!info.isDirectory()) throw new Error(`Not a folder: ${folder}`);
   await stopWatcher();
   const fw = await FolderWatcher.start(folder, {
-    onVersion: (meta, warnings) => send({ type: 'version', meta, warnings }),
+    onVersion: (meta, warnings) => {
+      send({ type: 'version', meta, warnings });
+      void notifyVersion(folder, meta);
+    },
     onSkipped: (s) => send({ type: 'skipped', ...s }),
     onError: (err, filePath) => {
       console.error(`[main] watcher error${filePath ? ` (${filePath})` : ''}: ${err.message}`);
@@ -279,6 +302,7 @@ app.on('window-all-closed', () => {
 app
   .whenReady()
   .then(async () => {
+    if (process.platform === 'win32') app.setAppUserModelId('dev.spicerewind.app');
     settingsFile = join(app.getPath('userData'), 'settings.json');
     settings = await loadSettings(settingsFile);
     registerIpc();

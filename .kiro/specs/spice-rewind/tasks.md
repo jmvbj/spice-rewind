@@ -241,7 +241,7 @@ Environment notes (Windows PowerShell):
     - _Requirements: 12.3, 12.4_
 
 - [ ] 18. Lower priority: notifications and beep (droppable)
-  - [~] 18.1 Add new-version notification and CRT beep
+  - [-] 18.1 Add new-version notification and CRT beep
     - In `src/main/notify.ts` show a Windows notification with the sequence number and changed component count when a snapshot is created, play a short beep unless sound is disabled in settings, and on notification rejection log the error and show the text in-window.
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
 

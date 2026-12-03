@@ -7,6 +7,7 @@ export const ZH: Strings = {
   tagline: "1973 年的卡片式网表，重获新生",
   reducedEffects: "减弱特效",
   language: "语言",
+  sound: "声音",
   timeline: {
     title: "时间轴",
     inputs: "文件输入",

@@ -4,6 +4,7 @@ export const STRINGS = {
   tagline: "1973 card-deck netlists, revived",
   reducedEffects: "Reduced effects",
   language: "Language",
+  sound: "Sound",
   timeline: {
     title: "TIMELINE",
     inputs: "FILE INPUTS",

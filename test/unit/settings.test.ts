@@ -24,8 +24,8 @@ describe('desktop settings', () => {
 
   it('round-trips through an atomic write and leaves no temp file', async () => {
     const file = join(tmp(), 'sub', 'settings.json');
-    await saveSettings(file, { folder: 'D:\\设计\\板子', reducedEffects: true, language: 'zh' });
-    expect(await loadSettings(file)).toEqual({ folder: 'D:\\设计\\板子', reducedEffects: true, language: 'zh' });
+    await saveSettings(file, { folder: 'D:\\设计\\板子', reducedEffects: true, language: 'zh', sound: false });
+    expect(await loadSettings(file)).toEqual({ folder: 'D:\\设计\\板子', reducedEffects: true, language: 'zh', sound: false });
     expect(() => readFileSync(`${file}.tmp`)).toThrow();
   });
 
@@ -36,6 +36,14 @@ describe('desktop settings', () => {
     expect(sanitizeSettings({ language: 'fr' }, { ...DEFAULT_SETTINGS, language: 'zh' }).language).toBe('zh');
     expect(sanitizeSettings({ language: 'zh' }).language).toBe('zh');
     expect(sanitizeSettings({ folder: 'a' }).language).toBe('en'); // old settings file without the field
-    expect(sanitizeSettings({ folder: null }, { folder: 'x', reducedEffects: true, language: 'zh' })).toEqual({ folder: null, reducedEffects: true, language: 'zh' });
+    expect(sanitizeSettings({ folder: null }, { folder: 'x', reducedEffects: true, language: 'zh', sound: false })).toEqual({ folder: null, reducedEffects: true, language: 'zh', sound: false });
+  });
+
+  it('defaults sound to true and validates its type', () => {
+    expect(DEFAULT_SETTINGS.sound).toBe(true);
+    expect(sanitizeSettings({ folder: 'a' }).sound).toBe(true);
+    expect(sanitizeSettings({ sound: false }).sound).toBe(false);
+    expect(sanitizeSettings({ sound: 'no' }).sound).toBe(true);
+    expect(sanitizeSettings({ sound: 0 }, { ...DEFAULT_SETTINGS, sound: false }).sound).toBe(false);
   });
 });

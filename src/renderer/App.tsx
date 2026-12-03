@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { installAudioUnlock, playBeep } from "./beep";
 import {
   DEFAULT_LANG,
   I18nProvider,
@@ -19,7 +20,15 @@ import type { DemoSamples } from "./state/workbench";
 import type { SpiceRewindApi } from "../main/bridge";
 import "./styles/crt.css";
 
-function Shell({ children }: { children: ReactNode }) {
+interface ShellProps {
+  children: ReactNode;
+  /** Desktop only: sound checkbox. */
+  sound?: { value: boolean; onChange: (v: boolean) => void };
+  /** Desktop only: in-window notification text. */
+  notice?: { text: string; onDismiss: () => void } | null;
+}
+
+function Shell({ children, sound, notice }: ShellProps) {
   const S = useStrings();
   const [reduced, setReduced] = useState(false);
   return (
@@ -34,8 +43,22 @@ function Shell({ children }: { children: ReactNode }) {
           <input type="checkbox" checked={reduced} onChange={(e) => setReduced(e.target.checked)} />{" "}
           {S.reducedEffects}
         </label>
+        {sound ? (
+          <label className="toggle">
+            <input type="checkbox" checked={sound.value} onChange={(e) => sound.onChange(e.target.checked)} />{" "}
+            {S.sound}
+          </label>
+        ) : null}
         <LanguageToggle />
       </header>
+      {notice ? (
+        <div className="notice-line" role="status">
+          {notice.text}{" "}
+          <button type="button" onClick={notice.onDismiss} aria-label={S.desktop.dismiss}>
+            ×
+          </button>
+        </div>
+      ) : null}
       <main className="panes">{children}</main>
     </div>
   );
@@ -54,8 +77,54 @@ function WebApp({ demo, reannotatedDemo }: { demo?: DemoSamples; reannotatedDemo
 
 function DesktopApp({ api }: { api: SpiceRewindApi }) {
   const wb = useDesktopWorkbench(api);
+  const [sound, setSound] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+  const soundRef = useRef(true);
+  soundRef.current = sound;
+
+  useEffect(() => {
+    let alive = true;
+    const removeUnlock = installAudioUnlock();
+    void (async () => {
+      try {
+        const s = await api.getSettings();
+        if (!alive) return;
+        if (s.ok) setSound(s.value.sound);
+        else console.error("sound: cannot load settings:", s.error);
+      } catch (e) {
+        console.error("sound: cannot load settings:", e);
+      }
+    })();
+    const off = api.onEvent((ev) => {
+      if (!alive) return;
+      if (ev.type === "version" && soundRef.current) playBeep();
+      else if (ev.type === "notice") setNotice(ev.text);
+    });
+    return () => {
+      alive = false;
+      off();
+      removeUnlock();
+    };
+  }, [api]);
+
+  const changeSound = useCallback(
+    (value: boolean) => {
+      setSound(value);
+      void api
+        .setSettings({ sound: value })
+        .then((r) => {
+          if (!r.ok) console.error("sound: cannot save:", r.error);
+        })
+        .catch((e: unknown) => console.error("sound: cannot save:", e));
+    },
+    [api],
+  );
+
   return (
-    <Shell>
+    <Shell
+      sound={{ value: sound, onChange: changeSound }}
+      notice={notice ? { text: notice, onDismiss: () => setNotice(null) } : null}
+    >
       <VersionTimelinePane wb={wb} />
       <DiffPane view={wb.view} onModeChange={wb.setDiffMode} onSelect={wb.selectAscii} />
       <SpicePane

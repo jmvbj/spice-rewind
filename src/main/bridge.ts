@@ -15,6 +15,8 @@ export interface DesktopSettings {
   reducedEffects: boolean;
   /** UI language; invalid persisted values fall back to 'en'. */
   language: 'en' | 'zh';
+  /** Play the new-version beep (renderer side). Default true. */
+  sound: boolean;
 }
 
 export interface WatchStarted {
@@ -44,7 +46,9 @@ export type WatchEvent =
   | { type: 'ready'; folder: string }
   | { type: 'version'; meta: SnapshotMeta; warnings: Warning[] }
   | { type: 'skipped'; filePath: string; reason: 'duplicate' | 'parse-error'; meta?: SnapshotMeta; error?: EngineError }
-  | { type: 'error'; message: string; filePath?: string };
+  | { type: 'error'; message: string; filePath?: string }
+  /** Notification text to show in-window because the OS notification was unavailable or rejected. */
+  | { type: 'notice'; text: string };
 
 export interface SpiceRewindApi {
   /** Opens a native folder picker; value is null when cancelled. */

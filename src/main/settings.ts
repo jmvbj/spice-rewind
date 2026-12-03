@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { DesktopSettings } from './bridge';
 
-export const DEFAULT_SETTINGS: DesktopSettings = { folder: null, reducedEffects: false, language: 'en' };
+export const DEFAULT_SETTINGS: DesktopSettings = { folder: null, reducedEffects: false, language: 'en', sound: true };
 
 /** Keeps only known, well-typed fields; anything else falls back to the default. */
 export function sanitizeSettings(raw: unknown, base: DesktopSettings = DEFAULT_SETTINGS): DesktopSettings {
@@ -12,6 +12,7 @@ export function sanitizeSettings(raw: unknown, base: DesktopSettings = DEFAULT_S
     folder: typeof r.folder === 'string' && r.folder.length > 0 ? r.folder : r.folder === null ? null : base.folder,
     reducedEffects: typeof r.reducedEffects === 'boolean' ? r.reducedEffects : base.reducedEffects,
     language: r.language === 'en' || r.language === 'zh' ? r.language : base.language,
+    sound: typeof r.sound === 'boolean' ? r.sound : base.sound,
   };
 }
 

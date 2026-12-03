@@ -82,6 +82,8 @@ body {
 .brand { margin: 0; font-size: 20px; letter-spacing: 0.2em; font-weight: 700; }
 .tagline { margin: 0; color: var(--fg-dim); flex: 1; }
 .toggle { cursor: pointer; color: var(--fg-dim); }
+.notice-line { padding: 4px 12px; border-bottom: 1px solid var(--fg-dim); color: var(--fg); }
+.notice-line button { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; }
 
 .cursor {
   display: inline-block;
