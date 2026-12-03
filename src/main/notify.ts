@@ -3,19 +3,23 @@ import { Notification } from 'electron';
 import { diffModels, diffSize } from '../core/index';
 import type { SnapshotStore } from '../node/snapshotStore';
 import type { SnapshotMeta } from './bridge';
-import { notificationText, type NotificationText } from './notifyText';
+import { notificationText, type NoticeLang, type NotificationText } from './notifyText';
 
 export { notificationText };
 
 /** Computes the notification text for a freshly stored snapshot (main-thread core diff, a few ms). */
-export async function buildVersionNotice(store: SnapshotStore, meta: SnapshotMeta): Promise<NotificationText> {
+export async function buildVersionNotice(
+  store: SnapshotStore,
+  meta: SnapshotMeta,
+  lang: NoticeLang = 'en',
+): Promise<NotificationText> {
   const projectName = store.getProject(meta.projectId)?.name;
   // Only versions of the same project are comparable.
   const prev = store
     .listVersions(meta.projectId)
     .filter((v) => v.seq < meta.seq)
     .reduce<SnapshotMeta | null>((m, v) => (m === null || v.seq > m.seq ? v : m), null);
-  if (!prev) return notificationText(meta.rev, meta.sourceName, null, null, projectName);
+  if (!prev) return notificationText(meta.rev, meta.sourceName, null, null, projectName, lang);
   let changed: number | null = null;
   try {
     const [a, b] = await Promise.all([store.getVersion(prev.seq), store.getVersion(meta.seq)]);
@@ -26,7 +30,7 @@ export async function buildVersionNotice(store: SnapshotStore, meta: SnapshotMet
   } catch (e) {
     console.error('[notify] diff for notification failed:', e);
   }
-  return notificationText(meta.rev, meta.sourceName, prev.rev, changed, projectName);
+  return notificationText(meta.rev, meta.sourceName, prev.rev, changed, projectName, lang);
 }
 
 /**
