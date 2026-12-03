@@ -276,10 +276,10 @@ Environment notes (Windows PowerShell):
     - _Requirements: 13.4_
 
 - [ ] 22. Handoff documentation and transfer package
-  - [-] 22.1 Write the handoff guide `docs/HANDOFF.md`
+  - [x] 22.1 Write the handoff guide `docs/HANDOFF.md`
     - Chinese prose (identifiers, commands, paths in English) for an AI agent on a new machine: project overview and deadline; progress per top-level task and real test count; remaining work (publish via scripts/publish.ps1 and scripts/release.ps1 after user confirmation, screenshot, video, Devpost); architecture and logic per module (core purity, Result<T>, data flow, diff modes and topology signature, audit rule table, snapshot store and folder-level dedupe, watcher, Electron main/preload/IPC/worker/asarUnpack, renderer state, i18n, settings, notifications, title bar, web demo, CLI exit codes, MCP tools, Kiro hook); sample data and expected results; new-machine environment setup (Node 24, Git, GitHub CLI, Kiro, mirrors, npm.cmd, scripts); manual config (absolute paths in .kiro/settings/mcp.json, user-level agent-rules.md); known limitations; collaboration rules; transfer package contents. Base every statement on files read; mark uncertainty as 【推测/需验证】. Commit it with any modified tracked spec files.
     - _Requirements: 13.6_
-  - [ ] 22.2 Build and verify the transfer zip
+  - [-] 22.2 Build and verify the transfer zip
     - Create `d:\kiro黑客松-transfer.zip` outside the repo containing the whole project folder including hidden `.git`, `.kiro`, `.github`, ignored files and `release\*.exe`, excluding only `node_modules/` and `dist/`, plus `_transfer/agent-rules.md` copied from the user-level steering file. Use a tool that preserves UTF-8 names and hidden files (not PowerShell 5.1 Compress-Archive). Verify by test-extracting to a temp dir: file count and bytes match, key files present with correct names, `git status` and `git log` work in the extracted repo.
     - _Requirements: 13.6_
 
