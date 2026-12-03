@@ -9,7 +9,7 @@
 - File watching: chokidar (`awaitWriteFinish` ~500 ms; `.close()` on shutdown)
 - MCP: `@modelcontextprotocol/sdk` (`McpServer` + `StdioServerTransport`, Zod input schemas)
 
-Versions currently declared in `package.json`: react/react-dom ^19.3.1, @vitejs/plugin-react ^6.3.1, vite ^8.4.1, typescript ^7.0.2, vitest ^5.1.2, fast-check ^4.11.0. Electron, electron-builder, chokidar, `@modelcontextprotocol/sdk` and zod are not yet listed; check `package.json` before adding and do not guess versions.
+Versions currently declared in `package.json`: react/react-dom ^19.3.1, @vitejs/plugin-react ^6.3.1, vite ^8.4.1, typescript ^7.0.2, vitest ^5.1.2, fast-check ^4.11.0. electron ^45.6.0, electron-builder ^26.18.0, chokidar ^6.0.0, `@modelcontextprotocol/sdk` ^1.32.2 and zod ^4.6.7 are also declared; check `package.json` before adding and do not guess versions.
 
 ## Pure-core rule
 
