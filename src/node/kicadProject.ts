@@ -6,7 +6,7 @@
 import { watch as chokidarWatch } from 'chokidar';
 import type { FSWatcher } from 'chokidar';
 import { join } from 'node:path';
-import { runFile } from './kicadCli';
+import { runFile, systemTool } from './kicadCli';
 import type { KicadError, KicadResult } from './kicadCli';
 import type { AddVersionResult, SnapshotMeta } from './snapshotStore';
 import type { Warning } from '../core/index';
@@ -72,7 +72,7 @@ const KICAD_PROCESS_RE = /^(kicad|eeschema|pcbnew|kicad-cli)\.exe$/i;
  */
 export const isKicadRunningDefault: RunningFn = async () => {
   if (process.platform !== 'win32') return true;
-  const r = await runFile('tasklist', ['/FO', 'CSV', '/NH'], { timeoutMs: 10_000 });
+  const r = await runFile(systemTool('tasklist.exe'), ['/FO', 'CSV', '/NH'], { timeoutMs: 10_000 });
   if (r.code !== 0) return true;
   return r.stdout.split(/\r?\n/).some((line) => {
     const name = /^"([^"]+)"/.exec(line)?.[1];

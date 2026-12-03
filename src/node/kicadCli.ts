@@ -47,6 +47,16 @@ export const CHECK_TIMEOUT_MS = 10_000;
 export const EXPORT_TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
 
+/**
+ * Full path of a Windows system program (for example tasklist.exe). Looking it up through PATH fails on computers
+ * whose PATH was changed, so the system folder is used when the file is there.
+ */
+export function systemTool(name: string): string {
+  if (process.platform !== 'win32') return name;
+  const full = join(process.env.SystemRoot ?? process.env.windir ?? 'C:\\Windows', 'System32', name);
+  return existsSync(full) ? full : name;
+}
+
 /** Runs a program without a shell, hidden, with a timeout and an output limit. */
 export const runFile: RunFn = (file, args, { timeoutMs }) =>
   new Promise<RunResult>((resolve) => {

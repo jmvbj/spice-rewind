@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import { cp, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, extname, join } from 'node:path';
-import { realFsDeps, runFile } from './kicadCli';
+import { realFsDeps, runFile, systemTool } from './kicadCli';
 import type { FsDeps, RunFn, RunResult } from './kicadCli';
 
 export type JlcErrorCode =
@@ -85,7 +85,7 @@ export const realRegQuery: RegQueryFn = (hive, valueName) =>
     if (hive === 'HKLM64') args.push('/reg:64');
     if (hive === 'HKLM32') args.push('/reg:32');
     execFile(
-      'reg.exe',
+      systemTool('reg.exe'),
       args,
       { shell: false, windowsHide: true, timeout: 15_000, maxBuffer: 16 * 1024 * 1024, encoding: 'buffer' },
       (err, stdout) => {

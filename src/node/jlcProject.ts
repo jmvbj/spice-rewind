@@ -6,7 +6,7 @@ import { watch as chokidarWatch } from 'chokidar';
 import type { FSWatcher } from 'chokidar';
 import { readdir } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
-import { runFile } from './kicadCli';
+import { runFile, systemTool } from './kicadCli';
 import { isJlcExportBusy } from './jlcCli';
 import type { JlcError, JlcResult } from './jlcCli';
 import type { AddVersionResult, SnapshotMeta } from './snapshotStore';
@@ -93,7 +93,7 @@ const EDITOR_PROCESS_RE = /^(lceda-pro|easyeda-pro)\.exe$/i;
 export const isEditorRunningDefault: RunningFn = async () => {
   if (isJlcExportBusy()) return false;
   if (process.platform !== 'win32') return true;
-  const r = await runFile('tasklist', ['/FO', 'CSV', '/NH'], { timeoutMs: 10_000 });
+  const r = await runFile(systemTool('tasklist.exe'), ['/FO', 'CSV', '/NH'], { timeoutMs: 10_000 });
   if (r.code !== 0) return true;
   return r.stdout.split(/\r?\n/).some((line) => {
     const name = /^"([^"]+)"/.exec(line)?.[1];
