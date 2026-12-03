@@ -26,9 +26,14 @@ interface ShellProps {
   sound?: { value: boolean; onChange: (v: boolean) => void };
   /** Desktop only: in-window notification text. */
   notice?: { text: string; onDismiss: () => void } | null;
+  /** Web only: links to the desktop download and the source repository. */
+  showLinks?: boolean;
 }
 
-function Shell({ children, sound, notice }: ShellProps) {
+const REPO_URL = "https://github.com/jmvbj/spice-rewind";
+const RELEASES_URL = "https://github.com/jmvbj/spice-rewind/releases/latest";
+
+function Shell({ children, sound, notice, showLinks }: ShellProps) {
   const S = useStrings();
   const [reduced, setReduced] = useState(false);
   return (
@@ -49,6 +54,16 @@ function Shell({ children, sound, notice }: ShellProps) {
             {S.sound}
           </label>
         ) : null}
+        {showLinks ? (
+          <>
+            <a className="toggle" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
+              {S.links.desktopDownload}
+            </a>
+            <a className="toggle" href={REPO_URL} target="_blank" rel="noopener noreferrer">
+              {S.links.source}
+            </a>
+          </>
+        ) : null}
         <LanguageToggle />
       </header>
       {notice ? (
@@ -67,7 +82,7 @@ function Shell({ children, sound, notice }: ShellProps) {
 function WebApp({ demo, reannotatedDemo }: { demo?: DemoSamples; reannotatedDemo?: DemoSamples }) {
   const wb = useWorkbench();
   return (
-    <Shell>
+    <Shell showLinks>
       <TimelinePane wb={wb} demo={demo} reannotatedDemo={reannotatedDemo} />
       <DiffPane view={wb.view} onModeChange={wb.setDiffMode} onSelect={wb.selectAscii} />
       <SpicePane view={wb.view} onChangedOnly={wb.setChangedNetsOnly} onSelectAscii={wb.selectAscii} />

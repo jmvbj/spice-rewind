@@ -13,9 +13,11 @@
     "test": "vitest --run",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json --noEmit",
     "build:web": "vite build",
+    "build:pages": "vite build && node scripts/postbuildPages.mjs",
     "build:cli": "vite build -c vite.cli.config.ts",
     "build:mcp": "vite build -c vite.mcp.config.ts",
     "build:electron": "vite build && vite build -c vite.electron.config.ts && vite build -c vite.electron.config.ts --mode preload",
+    "build:desktop": "npm run build:electron && electron-builder --win portable",
     "start:desktop": "npm run build:electron && electron ."
   },
   "dependencies": {
@@ -31,6 +33,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
     "fast-check": "^4.11.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

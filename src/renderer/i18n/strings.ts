@@ -5,6 +5,10 @@ export const STRINGS = {
   reducedEffects: "Reduced effects",
   language: "Language",
   sound: "Sound",
+  links: {
+    desktopDownload: "Desktop download",
+    source: "Source",
+  },
   timeline: {
     title: "TIMELINE",
     inputs: "FILE INPUTS",

@@ -1,0 +1,25 @@
+appId: dev.spicerewind.app
+productName: SPICE Rewind
+forceCodeSigning: false
+directories:
+  output: release
+files:
+  - dist/main/**
+  - dist/web/**
+  - package.json
+  - "!**/*.map"
+  - "!node_modules"
+extraMetadata:
+  main: dist/main/main.js
+# worker_threads cannot load from inside app.asar. The worker, the shared chunk it imports,
+# and package.json (so Node treats the unpacked .js files as ES modules) stay on disk.
+asarUnpack:
+  - dist/main/worker.js
+  - dist/main/chunks/**
+  - package.json
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+  artifactName: "SPICE-Rewind-${version}-portable.exe"

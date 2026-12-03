@@ -8,6 +8,10 @@ export const ZH: Strings = {
   reducedEffects: "减弱特效",
   language: "语言",
   sound: "声音",
+  links: {
+    desktopDownload: "桌面版下载",
+    source: "源码",
+  },
   timeline: {
     title: "时间轴",
     inputs: "文件输入",

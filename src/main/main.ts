@@ -2,7 +2,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
 import { rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FolderWatcher } from '../node/watcher';
 import { SnapshotStore } from '../node/snapshotStore';
@@ -25,7 +25,10 @@ import { buildVersionNotice, showSystemNotification } from './notify';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PRELOAD = join(HERE, 'preload.cjs');
-const WORKER = join(HERE, 'worker.js');
+// worker_threads cannot reliably load scripts from inside app.asar; electron-builder unpacks them (asarUnpack).
+const WORKER = app.isPackaged
+  ? join(HERE, 'worker.js').replace(`app.asar${sep}`, `app.asar.unpacked${sep}`)
+  : join(HERE, 'worker.js');
 const RENDERER_HTML = join(HERE, '..', 'web', 'index.html');
 
 let win: BrowserWindow | null = null;
