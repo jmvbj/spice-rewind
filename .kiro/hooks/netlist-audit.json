@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Netlist audit on save",
+      "description": "On saving a .net/.enet netlist, run eda2spice and spiceaudit and summarize the diff and audit findings.",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(net|enet)$",
+      "action": {
+        "type": "agent",
+        "prompt": "A netlist file (.net or .enet) was just saved; use the saved file path from the hook event as <file>. Run these steps in PowerShell from the workspace root: 1) If dist/cli/eda2spice.js or dist/cli/spiceaudit.js is missing, run `npm.cmd run build:cli`. 2) Run `node dist/cli/eda2spice.js <file>`. 3) Run `node dist/cli/spiceaudit.js <file>`. 4) If the `spice-rewind` MCP server is available, also call its `get_diff` tool (default: two latest snapshots) and its `run_audit` tool. Then report concisely: what changed versus the previous snapshot (added, removed and rewired parts/nets) and the audit findings grouped by severity (error, warn, info). If a command fails, show its error message and stop. Do not modify any files."
+      }
+    }
+  ]
+}

@@ -579,6 +579,16 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263464385
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796272151930
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796272310651
       }
     ],
     "14.1 Implement the MCP server": [
@@ -586,6 +596,16 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263464432
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796272318989
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796279304737
       }
     ],
     "14.2 Add the Kiro save hook": [
@@ -593,6 +613,16 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263464489
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796272319087
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796279304820
       }
     ],
     "14.3 Register the MCP server for Kiro": [
@@ -600,6 +630,11 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796263464543
+      },
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796279309923
       }
     ],
     "15. Checkpoint - Desktop app, MCP and hook work": [
@@ -747,6 +782,13 @@
         "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
         "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
         "timestamp": 1796270780722
+      }
+    ],
+    "13. Electron desktop app: snapshot store, watcher and timeline": [
+      {
+        "executionId": "afd31a9b-6fbb-4097-846a-b8c3fd034ae5",
+        "chatSessionId": "sess_3f867e2c-e69a-4ff0-bd20-2e8ae1ca44b4",
+        "timestamp": 1796272310734
       }
     ]
   }

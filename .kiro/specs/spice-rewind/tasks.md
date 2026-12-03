@@ -178,7 +178,7 @@ Environment notes (Windows PowerShell):
 - [x] 12. Checkpoint - Web demo works end to end
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 13. Electron desktop app: snapshot store, watcher and timeline
+- [x] 13. Electron desktop app: snapshot store, watcher and timeline
   - [x] 13.1 Implement the snapshot store
     - In `src/node/snapshotStore.ts` implement `.spicerewind/` with `index.json` and `NNNN-<sourceName>.json` files (timestamp, source name, hash, sequence, spice, model). Write to a temp file then `rename`, skip hash-equal snapshots, skip invalid JSON files with a named warning, and surface the directory path plus system error on write failure.
     - _Requirements: 5.3, 5.4, 5.5, 5.6, 5.7, 5.11, 15.3, 15.5, 15.6_
@@ -194,7 +194,7 @@ Environment notes (Windows PowerShell):
   - [x] 13.5 Connect the renderer to the Version_Timeline
     - In `src/renderer/` show the timeline (sequence, timestamp, source name, component and net counts), load existing snapshots at startup, and on selecting two snapshots show their Diff_Report, SPICE and findings. Reuse the web UI components.
     - _Requirements: 5.6, 5.7, 5.8, 14.1_
-  - [~] 13.6 Add Review_Report export and desktop clipboard handling
+  - [x] 13.6 Add Review_Report export and desktop clipboard handling
     - Implement "Export report" writing Markdown (snapshot identifiers, Diff_Report, findings, ASCII view if available) to a user-chosen path, showing path plus system error on failure. Wire "Copy AI review pack" through the Electron clipboard with the same success and failure behavior as the web.
     - _Requirements: 8.1, 8.3, 8.4, 18.3, 18.4, 18.5_
   - [ ]* 13.7 Write unit tests for store and watcher
@@ -202,13 +202,13 @@ Environment notes (Windows PowerShell):
     - _Requirements: 5.2, 5.4, 5.10, 15.3, 15.5_
 
 - [ ] 14. MCP server and Kiro hook
-  - [~] 14.1 Implement the MCP server
+  - [x] 14.1 Implement the MCP server
     - In `src/mcp/server.ts` use `McpServer` and `StdioServerTransport` to register `get_latest_spice`, `get_diff` (mode and optional sequence numbers, default two latest) and `run_audit` with Zod schemas. Read the store path from a CLI argument or an environment variable. Return `isError` results for a missing or empty store (naming the directory) and for unknown sequence numbers (listing available ones). Check the installed SDK version's API before coding.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9_
-  - [~] 14.2 Add the Kiro save hook
+  - [x] 14.2 Add the Kiro save hook
     - Create `.kiro/hooks/` JSON hook that runs `eda2spice` and `spiceaudit` when a `.net` file is saved (PostFileSave, matcher for `.net`).
     - _Requirements: 18.1, 18.2_
-  - [~] 14.3 Register the MCP server for Kiro
+  - [-] 14.3 Register the MCP server for Kiro
     - Create `.kiro/settings/mcp.json` pointing at the built MCP server with the store path argument, using `npx`/`node` commands valid on Windows.
     - _Requirements: 9.1, 9.9_
   - [ ]* 14.4 Write MCP tool tests
