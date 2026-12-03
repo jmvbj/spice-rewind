@@ -13,12 +13,13 @@
     "test": "vitest --run",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json --noEmit",
     "make:icon": "node scripts/makeIcon.mjs",
+    "make:splash": "node scripts/makeSplash.mjs",
     "build:web": "vite build",
     "build:pages": "vite build && node scripts/postbuildPages.mjs",
     "build:cli": "vite build -c vite.cli.config.ts",
     "build:mcp": "vite build -c vite.mcp.config.ts",
     "build:electron": "vite build && vite build -c vite.electron.config.ts && vite build -c vite.electron.config.ts --mode preload",
-    "build:desktop": "npm run build:electron && electron-builder --win portable",
+    "build:desktop": "npm run build:electron && electron-builder --win portable zip",
     "start:desktop": "npm run build:electron && electron ."
   },
   "dependencies": {

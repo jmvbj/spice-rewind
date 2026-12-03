@@ -9,9 +9,24 @@
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'"
     />
     <title>SPICE Rewind</title>
+    <style>
+      html, body { margin: 0; background: #0b0702; }
+      .boot { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+        color: #ffb000; font-family: "IBM Plex Mono", "Cascadia Mono", Consolas, "Courier New", monospace; text-shadow: 0 0 6px rgba(255, 176, 0, 0.6); }
+      .boot-title { font-size: 28px; font-weight: 700; letter-spacing: 0.3em; }
+      .boot-line { font-size: 14px; color: #c98a00; letter-spacing: 0.2em; }
+      .boot-cursor { display: inline-block; width: 0.6em; height: 1em; margin-left: 0.4em; vertical-align: -0.12em; background: currentColor; animation: boot-blink 1s steps(1) infinite; }
+      @keyframes boot-blink { 50% { opacity: 0; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown at once while the app starts; React replaces it when it mounts. -->
+    <div id="root">
+      <div class="boot" role="status" aria-live="polite">
+        <div class="boot-title">SPICE REWIND</div>
+        <div class="boot-line">LOADING<span class="boot-cursor"></span></div>
+      </div>
+    </div>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>

@@ -1,6 +1,6 @@
 // Audit engine. Pure: no Node/DOM imports.
 // The audit reads ONLY what the canonical SPICE text contains (designators, values, footprints, net names and
-// connectivity). udit therefore always works on the SPICE view of a model, so a netlist file and its SPICE text
+// connectivity). `audit` therefore always works on the SPICE view of a model, so a netlist file and its SPICE text
 // give identical findings; pin names, original pin numbers and other netlist-only details never reach a rule.
 //
 // Task 6.1: connectivity and value rules. Task 6.2 appends power/bus rules to

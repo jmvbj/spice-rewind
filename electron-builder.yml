@@ -20,8 +20,20 @@ asarUnpack:
   - package.json
 win:
   icon: build/icon.ico
+  # Two ways to ship the same app:
+  #  - portable: one self-extracting exe (convenient; unpacks ~100 MB on every start)
+  #  - zip: the unpacked app folder; unzip once and it starts at once (better for slower computers)
   target:
     - target: portable
       arch:
         - x64
+    - target: zip
+      arch:
+        - x64
+  artifactName: "SPICE-Rewind-${version}-win-x64.${ext}"
+portable:
   artifactName: "SPICE-Rewind-${version}-portable.exe"
+  # Shown while the exe unpacks itself, so the double click is acknowledged at once.
+  splashImage: build/splash.bmp
+  # Zip (deflate) unpacks much faster than the default 7z (LZMA).
+  useZip: true
