@@ -14,6 +14,7 @@ Built for Kiroween 2026, Resurrection category.
 ## Features
 
 - **Folder watcher and snapshot timeline.** The desktop app watches a folder and stores a snapshot of every new netlist revision in `.spicerewind/`. The whole folder is treated as one design history, so date-named JLC exports (`Netlist_Schematic1_2026-12-03.net`) become consecutive versions. Duplicates and unparseable files are skipped and reported.
+- **KiCad projects (automatic backup).** KiCad stores schematics as `.kicad_sch`, not netlists. When a watched folder contains a KiCad project, the app runs `kicad-cli sch export netlist` (found in the usual install paths or chosen in settings) into a temp directory and snapshots the result. Triggers: KiCad closes the project (lock file removed), app startup, 10 minutes idle after a schematic change, or the manual backup button. The app starts `kicad-cli` as a plain child process without a shell or admin rights. If it is missing or too old, the UI shows a specific reason and you can still export a `.net` by hand.
 - **Canonical SPICE.** Deterministic text output: ordering comes from content (natural sort of designators, numeric pin order), never from input order.
 - **Diff, two modes.**
   - `designator`: compares by reference designator.

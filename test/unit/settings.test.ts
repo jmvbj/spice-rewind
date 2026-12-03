@@ -24,8 +24,8 @@ describe('desktop settings', () => {
 
   it('round-trips through an atomic write and leaves no temp file', async () => {
     const file = join(tmp(), 'sub', 'settings.json');
-    await saveSettings(file, { folders: ['D:\\设计\\板子', 'E:\\另一个'], reducedEffects: true, language: 'zh', sound: false });
-    expect(await loadSettings(file)).toEqual({ folders: ['D:\\设计\\板子', 'E:\\另一个'], reducedEffects: true, language: 'zh', sound: false });
+    await saveSettings(file, { folders: ['D:\\设计\\板子', 'E:\\另一个'], kicadCliPath: 'D:\\Kicad\\bin\\kicad-cli.exe', reducedEffects: true, language: 'zh', sound: false });
+    expect(await loadSettings(file)).toEqual({ folders: ['D:\\设计\\板子', 'E:\\另一个'], kicadCliPath: 'D:\\Kicad\\bin\\kicad-cli.exe', reducedEffects: true, language: 'zh', sound: false });
     expect(() => readFileSync(`${file}.tmp`)).toThrow();
   });
 
@@ -36,7 +36,7 @@ describe('desktop settings', () => {
     expect(sanitizeSettings({ language: 'fr' }, { ...DEFAULT_SETTINGS, language: 'zh' }).language).toBe('zh');
     expect(sanitizeSettings({ language: 'zh' }).language).toBe('zh');
     expect(sanitizeSettings({ folders: ['a'] }).language).toBe('en'); // old settings file without the field
-    expect(sanitizeSettings({ folders: [] }, { folders: ['x'], reducedEffects: true, language: 'zh', sound: false })).toEqual({ folders: [], reducedEffects: true, language: 'zh', sound: false });
+    expect(sanitizeSettings({ folders: [] }, { folders: ['x'], kicadCliPath: null, reducedEffects: true, language: 'zh', sound: false })).toEqual({ folders: [], kicadCliPath: null, reducedEffects: true, language: 'zh', sound: false });
   });
 
   it('defaults sound to true and validates its type', () => {
@@ -58,5 +58,14 @@ describe('desktop settings', () => {
     const many = Array.from({ length: 30 }, (_, i) => `f${i}`);
     expect(sanitizeSettings({ folders: many }).folders).toHaveLength(20);
     expect(sanitizeSettings({}, { ...DEFAULT_SETTINGS, folders: ['kept'] }).folders).toEqual(['kept']);
+  });
+
+  it('keeps the chosen kicad-cli path as a clean string, or null', () => {
+    expect(DEFAULT_SETTINGS.kicadCliPath).toBeNull();
+    expect(sanitizeSettings({ kicadCliPath: '  D:\\Kicad\\bin\\kicad-cli.exe ' }).kicadCliPath).toBe('D:\\Kicad\\bin\\kicad-cli.exe');
+    expect(sanitizeSettings({ kicadCliPath: '' }).kicadCliPath).toBeNull();
+    expect(sanitizeSettings({ kicadCliPath: 5 }).kicadCliPath).toBeNull();
+    expect(sanitizeSettings({ kicadCliPath: null }, { ...DEFAULT_SETTINGS, kicadCliPath: 'x' }).kicadCliPath).toBeNull();
+    expect(sanitizeSettings({}, { ...DEFAULT_SETTINGS, kicadCliPath: 'kept' }).kicadCliPath).toBe('kept');
   });
 });

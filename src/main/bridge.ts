@@ -1,10 +1,28 @@
 // Types-only contract for `window.spiceRewind` (exposed by preload.ts via contextBridge).
 // The renderer may `import type` from here; nothing in this file exists at runtime.
 import type { DiffMode, EngineError, Warning } from '../core/index';
+import type { KicadError } from '../node/kicadCli';
+import type { KicadProjectInfo } from '../node/kicadProject';
 import type { ProjectInfo, Snapshot, SnapshotMeta } from '../node/snapshotStore';
 import type { ProcessResultValue } from '../node/worker';
 
-export type { DiffMode, EngineError, Warning, Snapshot, SnapshotMeta, ProjectInfo, ProcessResultValue };
+export type { DiffMode, EngineError, Warning, Snapshot, SnapshotMeta, ProjectInfo, ProcessResultValue, KicadError, KicadProjectInfo };
+
+/** What the app knows about KiCad: the kicad-cli it will use (or why it cannot), and the KiCad projects it follows. */
+export interface KicadStatus {
+  cli: { path: string; version: string; source: 'setting' | 'path' | 'installed' } | null;
+  /** Why no kicad-cli can be used; null when one works. */
+  error: KicadError | null;
+  /** The path chosen by the user, if any. */
+  savedPath: string | null;
+  projects: KicadProjectInfo[];
+}
+
+export interface KicadBackupResult {
+  project: string;
+  status: 'created' | 'duplicate' | 'parse-error' | 'error';
+  error?: KicadError;
+}
 
 /** Every IPC call resolves to this envelope instead of rejecting, so errors keep their message. */
 export type IpcResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -12,6 +30,8 @@ export type IpcResult<T> = { ok: true; value: T } | { ok: false; error: string }
 export interface DesktopSettings {
   /** Watched folders, restored when the app starts. */
   folders: string[];
+  /** kicad-cli.exe chosen by the user; null = look for it automatically. */
+  kicadCliPath: string | null;
   reducedEffects: boolean;
   /** UI language; invalid persisted values fall back to 'en'. */
   language: 'en' | 'zh';
@@ -48,10 +68,14 @@ export interface AiConfigPatch {
 export interface WatchState {
   /** Folders being watched now. */
   folders: string[];
+  /** Saved folders that cannot be watched right now (moved, deleted, drive missing); they can be removed. */
+  unavailable: string[];
   /** The directory of the snapshot store shared by all watched folders. */
   storeDir: string;
   versions: SnapshotMeta[];
   projects: ProjectInfo[];
+  /** KiCad projects found in the watched folders. */
+  kicadProjects: KicadProjectInfo[];
   /** Store warnings (corrupt snapshot files that were skipped) and folders that could not be watched. */
   warnings: Warning[];
 }
@@ -77,6 +101,10 @@ export type WatchEvent =
   | { type: 'version'; meta: SnapshotMeta; warnings: Warning[] }
   | { type: 'skipped'; filePath: string; reason: 'duplicate' | 'parse-error'; meta?: SnapshotMeta; error?: EngineError }
   | { type: 'error'; message: string; filePath?: string }
+  /** The state of a KiCad project changed (open, closed, exporting, error). */
+  | { type: 'kicad-state'; projects: KicadProjectInfo[] }
+  /** A KiCad export failed; reported once per trigger. */
+  | { type: 'kicad-error'; project: string; error: KicadError }
   /** Notification text to show in-window because the OS notification was unavailable or rejected. */
   | { type: 'notice'; text: string };
 
@@ -93,6 +121,15 @@ export interface SpiceRewindApi {
   resumeWatching(): Promise<IpcResult<WatchState>>;
   /** Sets (or, with an empty text, clears) the remark of a version. */
   setVersionNote(seq: number, note: string): Promise<IpcResult<SnapshotMeta>>;
+  getKicadStatus(): Promise<IpcResult<KicadStatus>>;
+  /** Opens a file picker for kicad-cli.exe; the choice is kept only when it works. */
+  chooseKicadCli(): Promise<IpcResult<KicadStatus>>;
+  /** Forgets the chosen path and looks for kicad-cli automatically again. */
+  clearKicadCliPath(): Promise<IpcResult<KicadStatus>>;
+  /** Checks kicad-cli again (after installing KiCad, for example). */
+  recheckKicad(): Promise<IpcResult<KicadStatus>>;
+  /** Exports every KiCad project now and adds a version where the design changed. */
+  backupKicadNow(): Promise<IpcResult<KicadBackupResult[]>>;
   listVersions(): Promise<IpcResult<SnapshotMeta[]>>;
   listProjects(): Promise<IpcResult<ProjectInfo[]>>;
   /** An empty name restores the automatic name. */

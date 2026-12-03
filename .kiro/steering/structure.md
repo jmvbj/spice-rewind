@@ -18,7 +18,7 @@ spice-rewind/
       generateSpice.ts  diff.ts  audit.ts  asciiView.ts  aiPack.ts
       naturalSort.ts  rules.ts
     node/                       # Node-only side effects
-      snapshotStore.ts  watcher.ts  worker.ts
+      snapshotStore.ts  watcher.ts  worker.ts  kicadCli.ts  kicadProject.ts
     cli/
       eda2spice.ts  spicediff.ts  spiceaudit.ts
     mcp/

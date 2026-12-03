@@ -10,3 +10,5 @@ Netlist_Schematic1_2026-12-03*1*.net
 # User test folder and its snapshot store
 demo/
 release/
+# Local test material: KiCad project, original exports, chat notes, watch folder (never published)
+local-test/

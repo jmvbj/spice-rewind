@@ -35,6 +35,9 @@ export interface TimelineNotice {
   fileName: string;
   line?: number;
   message: string;
+  /** Set for KiCad errors: the UI shows its own text for the code and appends `detail`. */
+  code?: string;
+  detail?: string;
 }
 
 export interface TimelineState {
@@ -70,6 +73,7 @@ export type TimelineAction =
   | { type: "recordChanges"; seq: number; count: number }
   | { type: "skipped"; filePath: string; error?: Pick<EngineError, "message"> & { line?: number } }
   | { type: "watchError"; message: string; filePath?: string }
+  | { type: "kicadError"; project: string; code: string; message: string; detail?: string }
   | { type: "dismissNotice"; id: number }
   | { type: "clearFlash" };
 
@@ -185,6 +189,14 @@ export function timelineReducer(state: TimelineState, action: TimelineAction): T
         kind: "error",
         fileName: action.filePath ? fileBaseName(action.filePath) : "",
         message: action.message,
+      });
+    case "kicadError":
+      return pushNotice(state, {
+        kind: "error",
+        fileName: action.project,
+        message: action.message,
+        code: action.code,
+        ...(action.detail !== undefined ? { detail: action.detail } : {}),
       });
     case "dismissNotice":
       return { ...state, notices: state.notices.filter((n) => n.id !== action.id) };

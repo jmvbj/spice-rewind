@@ -10,6 +10,7 @@ import {
   type Lang,
 } from "./i18n";
 import { AiSettings } from "./panes/AiSettings";
+import { KicadSettings } from "./panes/KicadSettings";
 import { StorageInfo } from "./panes/StorageInfo";
 import { SettingsDialog } from "./panes/SettingsDialog";
 import { applyTheme, DEFAULT_THEME, loadTheme, saveTheme, type Theme } from "./theme";
@@ -84,8 +85,11 @@ function Shell({ children, sound, reduced: reducedProp, notice, showLinks, setti
             </a>
           </>
         ) : null}
-        <button type="button" className="btn" onClick={() => setSettingsOpen(true)}>
-          {S.settings.open}
+        <button type="button" className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label={S.settings.open} title={S.settings.open}>
+          {/* Gear: the "settings" glyph of Material Design Icons (Apache License 2.0). */}
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false">
+            <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.07.63-.07.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.22.37.29.61.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.49 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />
+          </svg>
         </button>
       </header>
       {settingsOpen ? (
@@ -190,6 +194,7 @@ function DesktopApp({ api }: { api: SpiceRewindApi }) {
       settingsExtra={
         <>
           <StorageInfo dir={wb.storeDir} />
+          <KicadSettings api={api} />
           <AiSettings api={api} />
         </>
       }

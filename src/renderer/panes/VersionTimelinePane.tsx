@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useStrings } from "../i18n";
+import { kicadErrorText } from "../state/kicadText";
 import { formatDateTime, type ProjectMeta, type VersionMeta } from "../state/timeline";
 import type { DesktopWorkbench } from "../state/useDesktopWorkbench";
 import { Pane } from "./Pane";
@@ -174,6 +175,24 @@ export function VersionTimelinePane({ wb }: { wb: DesktopWorkbench }) {
   const S = useStrings();
   const { timeline: t } = wb;
   const [manual, setManual] = useState<Record<string, boolean>>({});
+  const [backing, setBacking] = useState(false);
+  const [backupText, setBackupText] = useState<string | null>(null);
+  const runBackup = async () => {
+    setBacking(true);
+    setBackupText(null);
+    try {
+      const r = await wb.backupKicad();
+      const count = (...s: string[]) => r.filter((x) => s.includes(x.status)).length;
+      setBackupText(
+        S.kicad.backupResult
+          .replace("{created}", String(count("created")))
+          .replace("{same}", String(count("duplicate")))
+          .replace("{failed}", String(count("error", "parse-error"))),
+      );
+    } finally {
+      setBacking(false);
+    }
+  };
   const activeProject = t.versions.find((v) => v.seq === t.newSeq)?.projectId;
   // Versions without a project (never produced by the desktop store) share one implicit group.
   const projects: ProjectMeta[] =
@@ -196,10 +215,21 @@ export function VersionTimelinePane({ wb }: { wb: DesktopWorkbench }) {
         </span>{" "}
         {wb.folders.length === 0 ? <span className="dim">{S.desktop.noFolder}</span> : null}
       </div>
-      {wb.folders.length > 0 ? (
+      {wb.folders.length > 0 || wb.unavailable.length > 0 ? (
         <ul className="vt-folders" aria-label={S.desktop.folders}>
           {wb.folders.map((f) => (
             <li key={f}>
+              <span className="dim vt-folder-path" title={f}>
+                {f}
+              </span>
+              <button type="button" className="btn" onClick={() => void wb.removeFolder(f)}>
+                {S.desktop.stop}
+              </button>
+            </li>
+          ))}
+          {wb.unavailable.map((f) => (
+            <li key={`missing:${f}`}>
+              <span className="badge badge-warn">{S.desktop.unavailable}</span>
               <span className="dim vt-folder-path" title={f}>
                 {f}
               </span>
@@ -226,12 +256,33 @@ export function VersionTimelinePane({ wb }: { wb: DesktopWorkbench }) {
             </span>
           )}
           {": "}
-          {n.message}{" "}
+          {n.code ? kicadErrorText(S.kicad.errors, { code: n.code, message: n.message, detail: n.detail }) : n.message}{" "}
           <button type="button" className="btn" onClick={() => wb.dismissNotice(n.id)}>
             {S.desktop.dismiss}
           </button>
         </div>
       ))}
+      {wb.kicadProjects.length > 0 ? (
+        <div className="vt-kicad">
+          <h3 className="section-title">{S.kicad.projects}</h3>
+          <ul className="vt-folders" aria-label={S.kicad.projects}>
+            {wb.kicadProjects.map((p) => (
+              <li key={`${p.folder}|${p.name}`}>
+                <span className={`badge badge-${p.state === "error" ? "error" : p.state === "closed" ? "info" : "warn"}`}>{S.kicad.states[p.state]}</span>
+                <span className="vt-folder-path" title={p.schematic}>
+                  {p.name}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="actions">
+            <button type="button" className="btn" disabled={backing} onClick={() => void runBackup()}>
+              {backing ? S.kicad.backupRunning : S.kicad.backupNow}
+            </button>
+          </div>
+          {backupText ? <p className="dim">{backupText}</p> : null}
+        </div>
+      ) : null}
       <h3 className="section-title">{S.projects.title}</h3>
       {t.versions.length === 0 ? (
         <p className="dim">{S.desktop.noVersions}</p>

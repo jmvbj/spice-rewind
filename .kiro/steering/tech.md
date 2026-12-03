@@ -24,6 +24,7 @@ Versions currently declared in `package.json`: react/react-dom ^19.3.1, @vitejs/
 - No empty `catch`. Log and display or propagate every caught error.
 - Release watchers, handles and timers in `finally`/shutdown paths.
 - Snapshot writes: temp file then `rename`.
+- External programs (`kicad-cli`) run only from `src/node/kicadCli.ts` via `execFile` (no shell, fixed argument list, timeout, temp output directory). Failures map to error codes, never to silent fallbacks.
 
 ## Windows notes
 

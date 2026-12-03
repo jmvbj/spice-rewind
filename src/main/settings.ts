@@ -5,7 +5,13 @@ import type { DesktopSettings } from './bridge';
 
 export const MAX_FOLDERS = 20;
 
-export const DEFAULT_SETTINGS: DesktopSettings = { folders: [], reducedEffects: false, language: 'en', sound: true };
+export const DEFAULT_SETTINGS: DesktopSettings = {
+  folders: [],
+  kicadCliPath: null,
+  reducedEffects: false,
+  language: 'en',
+  sound: true,
+};
 
 /** The folder list; a single `folder` from older versions becomes a list of one. Duplicates and non-strings are dropped. */
 function sanitizeFolders(r: Record<string, unknown>, fallback: string[]): string[] {
@@ -24,6 +30,7 @@ export function sanitizeSettings(raw: unknown, base: DesktopSettings = DEFAULT_S
   const r = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
     folders: sanitizeFolders(r, base.folders),
+    kicadCliPath: typeof r.kicadCliPath === 'string' && r.kicadCliPath.trim() !== '' ? r.kicadCliPath.trim() : r.kicadCliPath === null ? null : base.kicadCliPath,
     reducedEffects: typeof r.reducedEffects === 'boolean' ? r.reducedEffects : base.reducedEffects,
     language: r.language === 'en' || r.language === 'zh' ? r.language : base.language,
     sound: typeof r.sound === 'boolean' ? r.sound : base.sound,

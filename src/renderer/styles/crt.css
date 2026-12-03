@@ -337,3 +337,8 @@ body {
 .vt-note { flex-basis: 100%; padding-left: 4px; overflow-wrap: anywhere; }
 .vt-note-edit { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .vt-row { flex-wrap: wrap; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 6px; background: transparent; border: 1px solid transparent; color: var(--fg); cursor: pointer; line-height: 0; }
+.icon-btn:hover { background: var(--fg); color: var(--bg); }
+.icon-btn svg { filter: drop-shadow(0 0 3px rgba(var(--fg-rgb), 0.6)); }
+.icon-btn:hover svg { filter: none; }
+.vt-kicad { margin-bottom: 8px; }

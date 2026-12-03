@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
-import type { SpiceRewindApi, ProcessPairResult, Snapshot, WatchState } from "../../main/bridge";
+import type { KicadBackupResult, KicadProjectInfo, SpiceRewindApi, ProcessPairResult, Snapshot, WatchState } from "../../main/bridge";
 import type { AsciiSelection } from "../../core";
 import { computeAscii, type DiffMode, type SlotParse, type WorkbenchView } from "./workbench";
 import {
@@ -17,6 +17,10 @@ export interface DesktopWorkbench {
   timeline: TimelineState;
   /** Folders being watched. */
   folders: string[];
+  /** Saved folders that cannot be watched right now; they can still be removed from the list. */
+  unavailable: string[];
+  /** KiCad projects found in the watched folders, with their state. */
+  kicadProjects: KicadProjectInfo[];
   /** Where the snapshot store shared by all folders lives (null until known). */
   storeDir: string | null;
   status: WatchStatus;
@@ -43,6 +47,8 @@ export interface DesktopWorkbench {
   splitVersion: (seq: number) => Promise<void>;
   /** Sets (or, with an empty text, clears) the remark of a version. */
   setNote: (seq: number, note: string) => Promise<void>;
+  /** Exports every KiCad project now; resolves with what happened to each one. */
+  backupKicad: () => Promise<KicadBackupResult[]>;
 }
 
 const EMPTY_VIEW = (diffMode: DiffMode): WorkbenchView => ({
@@ -70,6 +76,8 @@ function slot(s: Snapshot | null | undefined): SlotParse | null {
 export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
   const [timeline, dispatch] = useReducer(timelineReducer, INITIAL_TIMELINE);
   const [folders, setFolders] = useState<string[]>([]);
+  const [unavailable, setUnavailable] = useState<string[]>([]);
+  const [kicadProjects, setKicadProjects] = useState<KicadProjectInfo[]>([]);
   const [storeDir, setStoreDir] = useState<string | null>(null);
   const [status, setStatus] = useState<WatchStatus>("stopped");
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +94,8 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
   /** Takes over the watch state reported by the main process (folders, store location, versions, projects). */
   const apply = useCallback((state: WatchState): void => {
     setFolders(state.folders);
+    setUnavailable(state.unavailable);
+    setKicadProjects(state.kicadProjects);
     setStoreDir(state.storeDir);
     setStatus(state.folders.length > 0 ? "watching" : "stopped");
     setError(null);
@@ -119,6 +129,10 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
         dispatch({ type: "watchError", message: ev.message, filePath: ev.filePath });
       } else if (ev.type === "ready") {
         setStatus("watching");
+      } else if (ev.type === "kicad-state") {
+        setKicadProjects(ev.projects);
+      } else if (ev.type === "kicad-error") {
+        dispatch({ type: "kicadError", project: ev.project, code: ev.error.code, message: ev.error.message, detail: ev.error.detail });
       }
     });
     void (async () => {
@@ -277,6 +291,22 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
   const splitVersion = useCallback((seq: number) => editProjects(() => api.splitVersion(seq)), [api, editProjects]);
   const setNote = useCallback((seq: number, note: string) => editProjects(() => api.setVersionNote(seq, note)), [api, editProjects]);
 
+  const backupKicad = useCallback(async (): Promise<KicadBackupResult[]> => {
+    try {
+      const r = await api.backupKicadNow();
+      if (!r.ok) {
+        setError(r.error);
+        return [];
+      }
+      await refreshProjects();
+      return r.value;
+    } catch (e) {
+      console.error("KiCad backup failed", e);
+      setError(e instanceof Error ? e.message : String(e));
+      return [];
+    }
+  }, [api, refreshProjects]);
+
   const select = useCallback((seq: number) => dispatch({ type: "select", seq }), []);
   const setPairMode = useCallback((value: boolean) => dispatch({ type: "setPairMode", value }), []);
   const dismissNotice = useCallback((id: number) => dispatch({ type: "dismissNotice", id }), []);
@@ -285,6 +315,8 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
     view,
     timeline,
     folders,
+    unavailable,
+    kicadProjects,
     storeDir,
     status,
     error,
@@ -301,5 +333,6 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
     mergeProjects,
     splitVersion,
     setNote,
+    backupKicad,
   };
 }

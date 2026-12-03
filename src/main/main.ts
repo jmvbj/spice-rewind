@@ -1,7 +1,7 @@
 // Electron main process: window, IPC, folder watchers, snapshot store, worker thread, graceful quit.
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, safeStorage } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
-import { rename, rm, stat, writeFile } from 'node:fs/promises';
+import { readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FolderWatcher } from '../node/watcher';
@@ -33,10 +33,17 @@ import type {
   WatchEvent,
   Warning,
   WatchState,
+  KicadBackupResult,
+  KicadError,
+  KicadStatus,
 } from './bridge';
 import { IPC, MAX_IPC_TEXT } from './channels';
 import { DEFAULT_SETTINGS, loadSettings, MAX_FOLDERS, sanitizeSettings, saveSettings } from './settings';
 import { buildVersionNotice, showSystemNotification } from './notify';
+import { checkKicadCli, exportKicadNetlist, findKicadCli } from '../node/kicadCli';
+import type { FoundCli, KicadCliInfo, KicadResult } from '../node/kicadCli';
+import { KicadProjectWatcher } from '../node/kicadProject';
+import type { ExportFn, KicadProjectInfo } from '../node/kicadProject';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PRELOAD = join(HERE, 'preload.cjs');
@@ -56,6 +63,11 @@ let win: BrowserWindow | null = null;
 const watchers = new Map<string, { folder: string; fw: FolderWatcher }>();
 let store: SnapshotStore | null = null;
 let storeDir = '';
+/** KiCad projects found in the watched folders, by folder. */
+const kicadWatchers = new Map<string, KicadProjectWatcher[]>();
+/** The kicad-cli that was found and checked; null until then, and again after a failure. */
+let kicadCli: (KicadCliInfo & { source: FoundCli['source'] }) | null = null;
+let kicadCliError: KicadError | null = null;
 let worker: WorkerClient | null = null;
 let settings: DesktopSettings = { ...DEFAULT_SETTINGS };
 let settingsFile = '';
@@ -182,12 +194,149 @@ async function startFolder(folder: string, s: SnapshotStore): Promise<void> {
     onReady: () => send({ type: 'ready', folder }),
   });
   watchers.set(key, { folder, fw });
+  await startKicadProjects(folder, s);
+}
+
+// ---- KiCad -------------------------------------------------------------------------------------------------
+
+function kicadInfos(): KicadProjectInfo[] {
+  return [...kicadWatchers.values()].flat().map((w) => w.info);
+}
+
+function sendKicadState(): void {
+  send({ type: 'kicad-state', projects: kicadInfos() });
+}
+
+/** Finds and checks kicad-cli (cached after success). A failure is remembered for the status but not cached. */
+async function resolveKicadCli(force = false): Promise<KicadResult<KicadCliInfo & { source: FoundCli['source'] }>> {
+  if (!force && kicadCli) return { ok: true, value: kicadCli };
+  const found = findKicadCli({ savedPath: settings.kicadCliPath });
+  if (!found) {
+    kicadCli = null;
+    kicadCliError = {
+      code: 'NOT_FOUND',
+      message: 'kicad-cli was not found. Install KiCad 7 or newer, or choose kicad-cli.exe in the settings.',
+    };
+    return { ok: false, error: kicadCliError };
+  }
+  const checked = await checkKicadCli(found.path);
+  if (!checked.ok) {
+    kicadCli = null;
+    kicadCliError = checked.error;
+    return checked;
+  }
+  kicadCli = { ...checked.value, source: found.source };
+  kicadCliError = null;
+  return { ok: true, value: kicadCli };
+}
+
+/** Exports one schematic with kicad-cli; a failure to start it makes the next export look for the program again. */
+const exportForKicad: ExportFn = async (schematic) => {
+  const cli = await resolveKicadCli();
+  if (!cli.ok) return cli;
+  const r = await exportKicadNetlist(cli.value.path, schematic);
+  if (!r.ok && (r.error.code === 'NOT_FOUND' || r.error.code === 'NOT_EXECUTABLE')) kicadCli = null;
+  return r;
+};
+
+async function kicadStatus(): Promise<KicadStatus> {
+  if (!kicadCli && !kicadCliError) await resolveKicadCli();
+  return {
+    cli: kicadCli ? { path: kicadCli.path, version: kicadCli.version, source: kicadCli.source } : null,
+    error: kicadCli ? null : kicadCliError,
+    savedPath: settings.kicadCliPath,
+    projects: kicadInfos(),
+  };
+}
+
+/** Names of the KiCad projects (`<name>.kicad_pro`) directly inside a folder. */
+async function kicadProjectNames(folder: string): Promise<string[]> {
+  try {
+    return (await readdir(folder))
+      .filter((n) => /\.kicad_pro$/i.test(n) && !n.startsWith('_autosave-'))
+      .map((n) => n.replace(/\.kicad_pro$/i, ''));
+  } catch (e) {
+    console.error(`[main] cannot list ${folder}:`, e);
+    return [];
+  }
+}
+
+async function startKicadProjects(folder: string, s: SnapshotStore): Promise<void> {
+  const names = await kicadProjectNames(folder);
+  const started: KicadProjectWatcher[] = [];
+  kicadWatchers.set(folderKey(folder), started);
+  for (const name of names) {
+    try {
+      started.push(
+        await KicadProjectWatcher.start(folder, name, exportForKicad, (sch, text) => s.addVersion(sch, text), {
+          onState: () => sendKicadState(),
+          onVersion: (meta, warnings) => {
+            send({ type: 'version', meta, warnings });
+            void notifyVersion(s, meta);
+          },
+          onSkipped: (skipped) => send({ type: 'skipped', ...skipped }),
+          onError: (error, project) => {
+            console.error(`[main] KiCad export of ${project} failed: ${error.code}: ${error.message}`);
+            send({ type: 'kicad-error', project, error });
+          },
+        }),
+      );
+    } catch (e) {
+      console.error(`[main] cannot follow the KiCad project ${name}:`, e);
+    }
+  }
+  sendKicadState();
+}
+
+async function stopKicadProjects(key: string): Promise<void> {
+  const list = kicadWatchers.get(key) ?? [];
+  kicadWatchers.delete(key);
+  for (const w of list) {
+    try {
+      await w.stop();
+    } catch (e) {
+      console.error(`[main] stopping the KiCad project ${w.name} failed:`, e);
+    }
+  }
+}
+
+async function backupKicadNow(): Promise<KicadBackupResult[]> {
+  const out: KicadBackupResult[] = [];
+  for (const w of [...kicadWatchers.values()].flat()) {
+    const r = await w.snapshotNow();
+    out.push({ project: w.name, status: r.status, ...(r.error ? { error: r.error } : {}) });
+  }
+  return out;
+}
+
+async function chooseKicadCli(): Promise<KicadStatus> {
+  const opts = {
+    title: 'kicad-cli.exe',
+    properties: ['openFile' as const],
+    filters: [{ name: 'kicad-cli', extensions: ['exe'] }, { name: 'All files', extensions: ['*'] }],
+  };
+  const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+  const picked = r.canceled ? undefined : r.filePaths[0];
+  if (!picked) return kicadStatus();
+  const checked = await checkKicadCli(picked);
+  if (!checked.ok) {
+    // The choice does not work: keep the old setting and show why.
+    return { ...(await kicadStatus()), error: checked.error };
+  }
+  settings = { ...settings, kicadCliPath: picked };
+  await saveSettings(settingsFile, settings);
+  kicadCli = null;
+  kicadCliError = null;
+  await resolveKicadCli(true);
+  return kicadStatus();
 }
 
 function watchState(s: SnapshotStore, extra: Warning[] = []): WatchState {
   return {
     folders: [...watchers.values()].map((w) => w.folder),
+    unavailable: settings.folders.filter((f) => !watchers.has(folderKey(f))),
     storeDir,
+    kicadProjects: kicadInfos(),
     versions: s.listVersions(),
     projects: s.listProjects(),
     warnings: [...s.warnings, ...extra],
@@ -226,6 +375,8 @@ async function removeFolder(folder: unknown): Promise<WatchState> {
   const entry = watchers.get(key);
   watchers.delete(key);
   if (entry) await entry.fw.stop();
+  await stopKicadProjects(key);
+  sendKicadState();
   const warnings: Warning[] = [];
   await saveFolderList(
     settings.folders.filter((f) => folderKey(f) !== key),
@@ -394,6 +545,23 @@ function registerIpc(): void {
     }
     return null;
   });
+  handle(IPC.getKicadStatus, kicadStatus);
+  handle(IPC.chooseKicadCli, chooseKicadCli);
+  handle(IPC.clearKicadCliPath, async () => {
+    settings = { ...settings, kicadCliPath: null };
+    await saveSettings(settingsFile, settings);
+    kicadCli = null;
+    kicadCliError = null;
+    await resolveKicadCli(true);
+    return kicadStatus();
+  });
+  handle(IPC.recheckKicad, async () => {
+    kicadCli = null;
+    kicadCliError = null;
+    await resolveKicadCli(true);
+    return kicadStatus();
+  });
+  handle(IPC.backupKicadNow, backupKicadNow);
   handle(IPC.getAiConfig, aiView);
   handle(IPC.setAiConfig, setAiConfig);
   handle(IPC.aiReview, aiReview);
@@ -499,6 +667,7 @@ function createWindow(): void {
 function cleanup(): Promise<void> {
   if (!cleanupPromise) {
     cleanupPromise = (async () => {
+      for (const key of [...kicadWatchers.keys()]) await stopKicadProjects(key);
       const entries = [...watchers.values()];
       watchers.clear();
       for (const { folder, fw } of entries) {
