@@ -9,3 +9,4 @@ export * from './diff';
 export * from './generateSpice';
 export * from './aiPack';
 export * from './report';
+export * from './asciiView';

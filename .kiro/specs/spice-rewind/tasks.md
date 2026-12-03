@@ -215,11 +215,11 @@ Environment notes (Windows PowerShell):
     - Call the tool handlers directly against a temp store: success, empty store error, unknown sequence error.
     - _Requirements: 9.3, 9.4, 9.5, 9.6, 9.7, 9.8_
 
-- [-] 15. Checkpoint - Desktop app, MCP and hook work
+- [x] 15. Checkpoint - Desktop app, MCP and hook work
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 16. Lower priority: ASCII view and encoding extras (droppable)
-  - [~] 16.1 Implement the ASCII view builder
+  - [x] 16.1 Implement the ASCII view builder
     - In `src/core/asciiView.ts` implement `buildAsciiView(model, selection)`: depth-2 tree for a component or net center, first 10 pins in Natural_Sort order plus an omitted-count line for ground or power nets over 10 pins, `NOT_FOUND` error naming a missing selection, printable ASCII only.
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6_
   - [ ]* 16.2 Write property test for ASCII output
