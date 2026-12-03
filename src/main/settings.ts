@@ -1,15 +1,29 @@
-// Persisted desktop settings (last folder, reduced effects). No Electron import, so it is unit-testable.
+// Persisted desktop settings (watched folders, reduced effects, language, sound). No Electron import, so it is unit-testable.
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { DesktopSettings } from './bridge';
 
-export const DEFAULT_SETTINGS: DesktopSettings = { folder: null, reducedEffects: false, language: 'en', sound: true };
+export const MAX_FOLDERS = 20;
+
+export const DEFAULT_SETTINGS: DesktopSettings = { folders: [], reducedEffects: false, language: 'en', sound: true };
+
+/** The folder list; a single `folder` from older versions becomes a list of one. Duplicates and non-strings are dropped. */
+function sanitizeFolders(r: Record<string, unknown>, fallback: string[]): string[] {
+  let raw: unknown[] | undefined;
+  if (Array.isArray(r.folders)) raw = r.folders;
+  else if (typeof r.folder === 'string') raw = [r.folder];
+  else if (r.folder === null) raw = [];
+  if (raw === undefined) return [...fallback];
+  const out: string[] = [];
+  for (const f of raw) if (typeof f === 'string' && f.trim() !== '' && !out.includes(f)) out.push(f);
+  return out.slice(0, MAX_FOLDERS);
+}
 
 /** Keeps only known, well-typed fields; anything else falls back to the default. */
 export function sanitizeSettings(raw: unknown, base: DesktopSettings = DEFAULT_SETTINGS): DesktopSettings {
   const r = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
-    folder: typeof r.folder === 'string' && r.folder.length > 0 ? r.folder : r.folder === null ? null : base.folder,
+    folders: sanitizeFolders(r, base.folders),
     reducedEffects: typeof r.reducedEffects === 'boolean' ? r.reducedEffects : base.reducedEffects,
     language: r.language === 'en' || r.language === 'zh' ? r.language : base.language,
     sound: typeof r.sound === 'boolean' ? r.sound : base.sound,

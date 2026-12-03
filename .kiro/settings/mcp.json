@@ -2,7 +2,7 @@
   "mcpServers": {
     "spice-rewind": {
       "command": "node",
-      "args": ["d:\\kiro黑客松\\kiro黑客松\\dist\\mcp\\server.js", "d:\\kiro黑客松\\kiro黑客松\\demo"],
+      "args": ["d:\\kiro黑客松\\kiro黑客松\\dist\\mcp\\server.js", "C:\\Users\\32717\\AppData\\Roaming\\spice-rewind\\snapshots"],
       "env": {},
       "disabled": false,
       "autoApprove": ["get_latest_spice", "get_diff", "run_audit"]

@@ -10,8 +10,8 @@ export type { DiffMode, EngineError, Warning, Snapshot, SnapshotMeta, ProjectInf
 export type IpcResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export interface DesktopSettings {
-  /** Last watched folder; null when none was chosen yet. */
-  folder: string | null;
+  /** Watched folders, restored when the app starts. */
+  folders: string[];
   reducedEffects: boolean;
   /** UI language; invalid persisted values fall back to 'en'. */
   language: 'en' | 'zh';
@@ -44,11 +44,15 @@ export interface AiConfigPatch {
   model?: string;
   apiKey?: string | null;
 }
-export interface WatchStarted {
-  folder: string;
+/** Everything the UI shows about watching: which folders, where the shared store is, and what it holds. */
+export interface WatchState {
+  /** Folders being watched now. */
+  folders: string[];
+  /** The directory of the snapshot store shared by all watched folders. */
+  storeDir: string;
   versions: SnapshotMeta[];
   projects: ProjectInfo[];
-  /** Store warnings, e.g. corrupt snapshot files that were skipped (Requirement 15.3). */
+  /** Store warnings (corrupt snapshot files that were skipped) and folders that could not be watched. */
   warnings: Warning[];
 }
 
@@ -81,14 +85,19 @@ export interface SpiceRewindApi {
   chooseFolder(): Promise<IpcResult<string | null>>;
   getSettings(): Promise<IpcResult<DesktopSettings>>;
   setSettings(patch: Partial<DesktopSettings>): Promise<IpcResult<DesktopSettings>>;
-  /** Stops any current watcher, starts watching `folder` and persists it as the last folder. */
-  startWatching(folder: string): Promise<IpcResult<WatchStarted>>;
-  stopWatching(): Promise<IpcResult<null>>;
+  /** Starts watching `folder` in addition to the folders already watched, and remembers it. */
+  addFolder(folder: string): Promise<IpcResult<WatchState>>;
+  /** Stops watching `folder` and forgets it; its snapshots stay in the store. */
+  removeFolder(folder: string): Promise<IpcResult<WatchState>>;
+  /** Starts the folders saved in the settings (those that exist). Safe to call repeatedly. */
+  resumeWatching(): Promise<IpcResult<WatchState>>;
+  /** Sets (or, with an empty text, clears) the remark of a version. */
+  setVersionNote(seq: number, note: string): Promise<IpcResult<SnapshotMeta>>;
   listVersions(): Promise<IpcResult<SnapshotMeta[]>>;
   listProjects(): Promise<IpcResult<ProjectInfo[]>>;
   /** An empty name restores the automatic name. */
   renameProject(projectId: string, name: string): Promise<IpcResult<ProjectInfo>>;
-  /** Moves every version of romId into intoId. */
+  /** Moves every version of `fromId` into `intoId`. */
   mergeProjects(fromId: string, intoId: string): Promise<IpcResult<ProjectInfo>>;
   /** Moves one version into a new project of its own. */
   splitVersion(seq: number): Promise<IpcResult<ProjectInfo>>;

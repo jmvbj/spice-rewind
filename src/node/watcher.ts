@@ -86,9 +86,21 @@ export class FolderWatcher {
     private readonly options: WatcherOptions = {},
   ) {}
 
-  /** Opens the store for `folder` and starts watching. Resolves once the initial scan is complete. */
+  /** Opens the store kept inside `folder` and starts watching. Resolves once the initial scan is complete. */
   static async start(folder: string, callbacks: WatcherCallbacks = {}, options: WatcherOptions = {}): Promise<FolderWatcher> {
-    const store = await SnapshotStore.open(folder);
+    return FolderWatcher.startWith(folder, await SnapshotStore.open(folder), callbacks, options);
+  }
+
+  /**
+   * Starts watching `folder` and writes into an existing store, which several watchers may share
+   * (the store serializes the writes). Resolves once the initial scan is complete.
+   */
+  static async startWith(
+    folder: string,
+    store: SnapshotStore,
+    callbacks: WatcherCallbacks = {},
+    options: WatcherOptions = {},
+  ): Promise<FolderWatcher> {
     const fw = new FolderWatcher(folder, store, callbacks, options);
     await fw.begin();
     return fw;
@@ -188,16 +200,6 @@ export class FolderWatcher {
       console.error(`watcher: failed to process ${basename(filePath)}: ${err.message}`);
       if (!this.stopped) this.callbacks.onError?.(err, filePath);
     }
-  }
-
-  /** Runs n after all queued snapshot writes, and blocks later ones until it finishes (project edits). */
-  runExclusive<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.queue.then(fn);
-    this.queue = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    return run;
   }
 
   /** Closes chokidar, clears pending timers and drains in-flight work. Idempotent. */

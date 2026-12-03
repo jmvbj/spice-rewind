@@ -7,6 +7,7 @@ import { Pane } from "./Pane";
 function VersionRow({ v, wb, canSplit }: { v: VersionMeta; wb: DesktopWorkbench; canSplit: boolean }) {
   const S = useStrings();
   const t = wb.timeline;
+  const [editingNote, setEditingNote] = useState<string | null>(null);
   const selected = v.seq === t.newSeq;
   const isOld = t.pairMode && v.seq === t.oldSeq;
   const delta = t.changes[v.seq];
@@ -16,7 +17,7 @@ function VersionRow({ v, wb, canSplit }: { v: VersionMeta; wb: DesktopWorkbench;
         type="button"
         className="vt-select"
         aria-pressed={selected || isOld}
-        title={v.sourceName}
+        title={v.sourceDir ? `${v.sourceName} \u2014 ${v.sourceDir}` : v.sourceName}
         onClick={() => wb.select(v.seq)}
       >
         <span className="vt-seq">{formatDateTime(v.timestamp)}</span>
@@ -25,6 +26,9 @@ function VersionRow({ v, wb, canSplit }: { v: VersionMeta; wb: DesktopWorkbench;
           {v.componentCount} {S.right.components} · {v.netCount} {S.right.nets}
           {delta !== undefined && ` · Δ ${delta} ${S.desktop.changes}`}
         </span>
+      </button>
+      <button type="button" className="btn" onClick={() => setEditingNote(v.note ?? "")}>
+        {S.projects.note}
       </button>
       {canSplit && (
         <button
@@ -38,6 +42,42 @@ function VersionRow({ v, wb, canSplit }: { v: VersionMeta; wb: DesktopWorkbench;
           {S.projects.split}
         </button>
       )}
+      {editingNote !== null ? (
+        <div className="vt-note-edit">
+          <input
+            type="text"
+            className="ascii-input"
+            maxLength={200}
+            value={editingNote}
+            placeholder={S.projects.notePlaceholder}
+            aria-label={S.projects.note}
+            autoFocus
+            onChange={(e) => setEditingNote(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                void wb.setNote(v.seq, editingNote);
+                setEditingNote(null);
+              }
+              if (e.key === "Escape") setEditingNote(null);
+            }}
+          />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              void wb.setNote(v.seq, editingNote);
+              setEditingNote(null);
+            }}
+          >
+            {S.projects.save}
+          </button>
+          <button type="button" className="btn" onClick={() => setEditingNote(null)}>
+            {S.projects.cancel}
+          </button>
+        </div>
+      ) : v.note ? (
+        <div className="dim vt-note">{v.note}</div>
+      ) : null}
     </li>
   );
 }
@@ -148,19 +188,28 @@ export function VersionTimelinePane({ wb }: { wb: DesktopWorkbench }) {
         <button type="button" className="btn btn-primary" disabled={wb.busy} onClick={() => void wb.chooseAndWatch()}>
           {S.desktop.watch}
         </button>
-        {wb.status === "watching" && (
-          <button type="button" className="btn" onClick={() => void wb.stop()}>
-            {S.desktop.stop}
-          </button>
-        )}
       </div>
-      <div className="vt-folder" title={wb.folder ?? undefined}>
+      <div className="vt-folder">
         <span className={`vt-dot vt-dot-${wb.status}`} aria-hidden="true" />
         <span className="vt-status" role="status">
           {S.desktop.status[wb.status]}
         </span>{" "}
-        <span className="dim">{wb.folder ?? S.desktop.noFolder}</span>
+        {wb.folders.length === 0 ? <span className="dim">{S.desktop.noFolder}</span> : null}
       </div>
+      {wb.folders.length > 0 ? (
+        <ul className="vt-folders" aria-label={S.desktop.folders}>
+          {wb.folders.map((f) => (
+            <li key={f}>
+              <span className="dim vt-folder-path" title={f}>
+                {f}
+              </span>
+              <button type="button" className="btn" onClick={() => void wb.removeFolder(f)}>
+                {S.desktop.stop}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {wb.error && (
         <div className="parse-error" role="alert">
           <span className="badge badge-error">{S.severity.error}</span> {wb.error}

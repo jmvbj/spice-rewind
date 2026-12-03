@@ -13,6 +13,10 @@ export interface VersionMeta {
   projectId?: string;
   /** 1-based revision inside the project. */
   rev?: number;
+  /** Folder the netlist file was saved in. */
+  sourceDir?: string;
+  /** Free-text remark added by the user. */
+  note?: string;
 }
 
 /** Structural subset of ProjectInfo (src/node). */

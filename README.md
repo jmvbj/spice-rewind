@@ -3,7 +3,7 @@
 SPICE Rewind revives two ideas from 1973: the text-first SPICE "card deck" netlist as the way to read a circuit, and the UNIX pipe philosophy of small tools that compose through text streams (`eda2spice | spicediff | spiceaudit`). It turns EDA-exported netlists (JLC EDA `PROTEL NETLIST 2.0`, KiCad `.net`) into a canonical, deterministic SPICE-style text form, snapshots every revision of a watched folder, diffs revisions at the connectivity level, audits the circuit with local hardware rules, and packages the result for AI review. It is **not** a simulator: there is no circuit solver, no chip voltage-rating database and no strict graph isomorphism.
 
 - **Live demo (browser, no uploads):** https://jmvbj.github.io/spice-rewind/
-- **Desktop download (Windows portable .exe):** https://github.com/jmvbj/spice-rewind/releases/latest
+- **Desktop download (Windows):** https://github.com/jmvbj/spice-rewind/releases/latest (single-file portable `.exe`, or a `.zip` to unpack once for a faster start on slower computers)
 
 ![SPICE Rewind screenshot](docs/screenshot.png)
 
@@ -49,10 +49,10 @@ All channels share one pure engine in `src/core/`.
 2. Click **LOAD DEMO SAMPLES** (RP2354A + AXP173 board; rev B removed R13, the 4.7k pull-up on IO1/SCL). Look at the diff, the audit findings and the ASCII view.
 3. Click **LOAD RE-ANNOTATED DEMO**, then switch the diff between `designator` and `topology` mode.
 
-### Windows portable exe
-1. Download `SPICE-Rewind-<version>-portable.exe` from the [latest release](https://github.com/jmvbj/spice-rewind/releases/latest).
+### Windows portable exe or zip
+1. Download `SPICE-Rewind-<version>-portable.exe` from the [latest release](https://github.com/jmvbj/spice-rewind/releases/latest). The exe unpacks itself on every start and shows a splash image meanwhile; on a slower computer download `SPICE-Rewind-<version>-win-x64.zip` instead, unpack it once and run `SPICE Rewind.exe` (starts in about a second).
 2. The exe is **unsigned**, so Windows SmartScreen may warn. Click **More info**, then **Run anyway**.
-3. Try the watcher: create an empty folder, choose it as the watched folder in the app, copy `samples/versionA.net` into it, then overwrite it with `samples/versionB.net` (or copy B in as a new file). Each stored revision appears on the timeline with a diff against the previous one.
+3. Try the watcher: create an empty folder, add it with **ADD FOLDER…** in the app (several folders can be watched at once; they share one snapshot store, shown in Settings), copy `samples/versionA.net` into it, then overwrite it with `samples/versionB.net` (or copy B in as a new file). Each stored revision appears on the timeline with a diff against the previous one.
 
 ## Build from source (Windows)
 
@@ -77,7 +77,7 @@ npm.cmd test
 | `npm.cmd run build:mcp` | Bundles the MCP server into `dist/mcp/server.js` |
 | `npm.cmd run build:electron` | Builds renderer, main and preload |
 | `npm.cmd run start:desktop` | Builds and launches the Electron app |
-| `npm.cmd run build:desktop` | Builds and packages the portable exe with electron-builder (output in `release/`) |
+| `npm.cmd run build:desktop` | Builds and packages the portable exe and the zip with electron-builder (output in `release/`) |
 
 ## CLI usage
 
@@ -124,7 +124,7 @@ Build it with `npm.cmd run build:mcp`, then register it in `.kiro/settings/mcp.j
 }
 ```
 
-The repo's own `.kiro/settings/mcp.json` contains the author's machine paths; replace them. The second argument is the watched folder holding the `.spicerewind` store. If omitted, the server uses the `SPICE_REWIND_FOLDER` environment variable, then the current directory. Every tool also accepts a `folder` argument.
+The repo's own `.kiro/settings/mcp.json` contains the author's machine paths; replace them. The second argument is the snapshot store of the desktop app (its path is shown in Settings; by default `%APPDATA%\spice-rewind\snapshots`), or any folder that contains a `.spicerewind` store. If omitted, the server uses the `SPICE_REWIND_FOLDER` environment variable, then the current directory. Every tool also accepts a `folder` argument.
 
 | Tool | Arguments (all optional) | Returns |
 |---|---|---|

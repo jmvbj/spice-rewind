@@ -1,7 +1,7 @@
 // MCP stdio server: get_latest_spice, get_diff, run_audit over the snapshot store (Requirement 9).
 // stdout carries only MCP protocol frames; all diagnostics go to stderr.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -52,7 +52,16 @@ function loadModelFromFile(file: string): { model: NetlistModel; spice: string }
 const folderField = z
   .string()
   .optional()
-  .describe(`Watched folder containing the .spicerewind snapshot store. Defaults to the server's configured folder.`);
+  .describe(
+    `Snapshot store: either the store directory itself (the one with index.json, shown in the app's settings) or a folder that contains a .spicerewind store. Defaults to the server's configured folder.`,
+  );
+
+/** The shared store directory of the desktop app, or the `.spicerewind` store inside a watched folder. */
+function openStoreIn(dir: string): Promise<SnapshotStore> {
+  return existsSync(join(dir, 'index.json')) || existsSync(join(dir, 'projects.json'))
+    ? SnapshotStore.openAt(dir)
+    : SnapshotStore.open(dir);
+}
 
 const projectField = z
   .string()
@@ -68,7 +77,7 @@ export function createServer(defaultFolder?: string): McpServer {
   /** Opens the store; returns an error result when it is missing or empty (names the directory). */
   async function openStore(folder?: string): Promise<{ store: SnapshotStore } | { error: ToolResult }> {
     const dir = resolveFolder(folder);
-    const store = await SnapshotStore.open(dir);
+    const store = await openStoreIn(dir);
     if (store.listVersions().length === 0) {
       return { error: fail(`No snapshots exist. Expected snapshot store directory: ${store.dir} (watched folder: ${dir}, store name ${STORE_DIR_NAME})`) };
     }

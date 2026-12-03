@@ -5,7 +5,8 @@ import { DEFAULT_THEME, hasEnoughContrast, makeTheme, THEME_PRESETS, type Theme 
 export interface SettingsDialogProps {
   onClose: () => void;
   reduced: { value: boolean; onChange: (v: boolean) => void };
-  theme: { value: Theme; onChange: (t: Theme) => void };
+  /** Desktop only: the web demo has no colour theme. */
+  theme?: { value: Theme; onChange: (t: Theme) => void };
   /** Desktop only. */
   sound?: { value: boolean; onChange: (v: boolean) => void };
   /** Extra sections (desktop: AI connection). */
@@ -22,7 +23,7 @@ export function SettingsDialog({ onClose, reduced, theme, sound, children }: Set
       return;
     }
     setLowContrast(false);
-    theme.onChange(makeTheme(fg, bg));
+    theme?.onChange(makeTheme(fg, bg));
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -49,47 +50,51 @@ export function SettingsDialog({ onClose, reduced, theme, sound, children }: Set
         <div>
           {S.language}: <LanguageToggle />
         </div>
-        <h3 className="section-title">{S.theme.title}</h3>
-        <p className="dim">{S.theme.hint}</p>
-        <div className="actions" role="group" aria-label={S.theme.title}>
-          {THEME_PRESETS.map((p) => (
+        {theme ? (
+          <>
+          <h3 className="section-title">{S.theme.title}</h3>
+          <p className="dim">{S.theme.hint}</p>
+          <div className="actions" role="group" aria-label={S.theme.title}>
+            {THEME_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="btn"
+                aria-pressed={theme.value.id === p.id}
+                disabled={theme.value.id === p.id}
+                onClick={() => theme.onChange(p)}
+              >
+                <span className="swatch" style={{ background: p.fg, borderColor: p.bg }} aria-hidden="true" />{" "}
+                {S.theme.presets[p.id as keyof typeof S.theme.presets]}
+              </button>
+            ))}
+          </div>
+          <div className="actions">
+            <label className="toggle">
+              {S.theme.fg}{" "}
+              <input type="color" value={theme.value.fg} onChange={(e) => tryTheme(e.target.value, theme.value.bg)} />
+            </label>
+            <label className="toggle">
+              {S.theme.bg}{" "}
+              <input type="color" value={theme.value.bg} onChange={(e) => tryTheme(theme.value.fg, e.target.value)} />
+            </label>
             <button
-              key={p.id}
               type="button"
               className="btn"
-              aria-pressed={theme.value.id === p.id}
-              disabled={theme.value.id === p.id}
-              onClick={() => theme.onChange(p)}
+              onClick={() => {
+                setLowContrast(false);
+                theme.onChange(DEFAULT_THEME);
+              }}
             >
-              <span className="swatch" style={{ background: p.fg, borderColor: p.bg }} aria-hidden="true" />{" "}
-              {S.theme.presets[p.id as keyof typeof S.theme.presets]}
+              {S.theme.reset}
             </button>
-          ))}
-        </div>
-        <div className="actions">
-          <label className="toggle">
-            {S.theme.fg}{" "}
-            <input type="color" value={theme.value.fg} onChange={(e) => tryTheme(e.target.value, theme.value.bg)} />
-          </label>
-          <label className="toggle">
-            {S.theme.bg}{" "}
-            <input type="color" value={theme.value.bg} onChange={(e) => tryTheme(theme.value.fg, e.target.value)} />
-          </label>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setLowContrast(false);
-              theme.onChange(DEFAULT_THEME);
-            }}
-          >
-            {S.theme.reset}
-          </button>
-        </div>
-        {lowContrast ? (
-          <p className="parse-error" role="alert">
-            {S.theme.lowContrast}
-          </p>
+          </div>
+          {lowContrast ? (
+            <p className="parse-error" role="alert">
+              {S.theme.lowContrast}
+            </p>
+          ) : null}
+          </>
         ) : null}
         {children}
         <div className="actions">

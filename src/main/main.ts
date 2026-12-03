@@ -1,8 +1,8 @@
-// Electron main process: window, IPC, folder watcher, snapshot store, worker thread, graceful quit.
+// Electron main process: window, IPC, folder watchers, snapshot store, worker thread, graceful quit.
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, safeStorage } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
 import { rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FolderWatcher } from '../node/watcher';
 import { SnapshotStore } from '../node/snapshotStore';
@@ -32,10 +32,10 @@ import type {
   SnapshotMeta,
   WatchEvent,
   Warning,
-  WatchStarted,
+  WatchState,
 } from './bridge';
 import { IPC, MAX_IPC_TEXT } from './channels';
-import { DEFAULT_SETTINGS, loadSettings, sanitizeSettings, saveSettings } from './settings';
+import { DEFAULT_SETTINGS, loadSettings, MAX_FOLDERS, sanitizeSettings, saveSettings } from './settings';
 import { buildVersionNotice, showSystemNotification } from './notify';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -52,7 +52,10 @@ const WINDOW_ICON = join(HERE, '..', '..', 'build', 'icon.png');
 const TITLE_BAR_HEIGHT = 36;
 
 let win: BrowserWindow | null = null;
-let watcher: FolderWatcher | null = null;
+/** One watcher per watched folder; all of them write into the same snapshot store. */
+const watchers = new Map<string, { folder: string; fw: FolderWatcher }>();
+let store: SnapshotStore | null = null;
+let storeDir = '';
 let worker: WorkerClient | null = null;
 let settings: DesktopSettings = { ...DEFAULT_SETTINGS };
 let settingsFile = '';
@@ -99,19 +102,15 @@ function handle<A extends unknown[], T>(channel: string, fn: (...args: A) => Pro
   });
 }
 
-function requireWatcher(): FolderWatcher {
-  if (!watcher) throw new Error('No folder is being watched');
-  return watcher;
+/** The snapshot store shared by all watched folders (opened on first use). */
+async function ensureStore(): Promise<SnapshotStore> {
+  if (!store) store = await SnapshotStore.openAt(storeDir);
+  return store;
 }
 
 function asProjectId(v: unknown, name: string): string {
-  if (typeof v !== 'string' || v === '') throw new Error(` must be a project id`);
+  if (typeof v !== 'string' || v === '') throw new Error(`${name} must be a project id`);
   return v;
-}
-
-function requireFolder(): string {
-  if (!watcher) throw new Error('No folder is being watched');
-  return watcher.folder;
 }
 
 function metaOf(s: Snapshot): SnapshotMeta {
@@ -124,6 +123,8 @@ function metaOf(s: Snapshot): SnapshotMeta {
     netCount: s.netCount,
     projectId: s.projectId,
     rev: s.rev,
+    ...(s.sourceDir !== undefined ? { sourceDir: s.sourceDir } : {}),
+    ...(s.note !== undefined ? { note: s.note } : {}),
   };
 }
 
@@ -132,10 +133,10 @@ function asSeq(v: unknown, name: string): number {
   return v;
 }
 
-async function stopWatcher(): Promise<void> {
-  const w = watcher;
-  watcher = null;
-  if (w) await w.stop();
+/** Same folder, however it is written (case and trailing separators do not matter on Windows). */
+function folderKey(p: string): string {
+  const r = resolve(p);
+  return process.platform === 'win32' ? r.toLowerCase() : r;
 }
 
 function focusWindow(): void {
@@ -146,46 +147,106 @@ function focusWindow(): void {
 }
 
 /** Shows the OS notification for a new snapshot; falls back to an in-window notice. */
-async function notifyVersion(folder: string, meta: SnapshotMeta): Promise<void> {
+async function notifyVersion(s: SnapshotStore, meta: SnapshotMeta): Promise<void> {
   try {
-    const store = await SnapshotStore.open(folder);
-    const text = await buildVersionNotice(store, meta);
+    const text = await buildVersionNotice(s, meta, settings.language);
     showSystemNotification(text, focusWindow, () => send({ type: 'notice', text: `${text.title}: ${text.body}` }));
   } catch (e) {
     console.error('[main] new-version notification failed:', e);
-    send({ type: 'notice', text: `SPICE Rewind \u2014 version #${meta.seq}: ${meta.sourceName}` });
+    send({
+      type: 'notice',
+      text:
+        settings.language === 'zh'
+          ? `SPICE Rewind \u2014 \u7b2c ${meta.rev} \u7248\uff1a${meta.sourceName}`
+          : `SPICE Rewind \u2014 version #${meta.rev}: ${meta.sourceName}`,
+    });
   }
 }
 
-async function startWatching(folder: unknown): Promise<WatchStarted> {
-  if (typeof folder !== 'string' || folder.trim() === '') throw new Error('Folder path is required');
+/** Starts watching one folder (no-op when it is already watched). Throws when it cannot be watched. */
+async function startFolder(folder: string, s: SnapshotStore): Promise<void> {
+  const key = folderKey(folder);
+  if (watchers.has(key)) return;
   const info = await stat(folder);
   if (!info.isDirectory()) throw new Error(`Not a folder: ${folder}`);
-  await stopWatcher();
-  const fw = await FolderWatcher.start(folder, {
+  const fw = await FolderWatcher.startWith(folder, s, {
     onVersion: (meta, warnings) => {
       send({ type: 'version', meta, warnings });
-      void notifyVersion(folder, meta);
+      void notifyVersion(s, meta);
     },
-    onSkipped: (s) => send({ type: 'skipped', ...s }),
+    onSkipped: (skipped) => send({ type: 'skipped', ...skipped }),
     onError: (err, filePath) => {
       console.error(`[main] watcher error${filePath ? ` (${filePath})` : ''}: ${err.message}`);
       send({ type: 'error', message: err.message, filePath });
     },
     onReady: () => send({ type: 'ready', folder }),
   });
-  watcher = fw;
-  settings = { ...settings, folder };
-  const warnings: Warning[] = [];
+  watchers.set(key, { folder, fw });
+}
+
+function watchState(s: SnapshotStore, extra: Warning[] = []): WatchState {
+  return {
+    folders: [...watchers.values()].map((w) => w.folder),
+    storeDir,
+    versions: s.listVersions(),
+    projects: s.listProjects(),
+    warnings: [...s.warnings, ...extra],
+  };
+}
+
+/** Saves the folder list; a failure becomes a warning instead of losing the folder that was just added. */
+async function saveFolderList(folders: string[], warnings: Warning[]): Promise<void> {
+  settings = { ...settings, folders };
   try {
     await saveSettings(settingsFile, settings);
   } catch (e) {
     console.error('[main] saving settings failed:', e);
     warnings.push({ code: 'SETTINGS_WRITE_FAILED', message: `Could not save settings to ${settingsFile}: ${errMsg(e)}` });
   }
-  const store = await SnapshotStore.open(folder);
-  warnings.push(...store.warnings);
-  return { folder, versions: store.listVersions(), projects: store.listProjects(), warnings };
+}
+
+async function addFolder(folder: unknown): Promise<WatchState> {
+  if (typeof folder !== 'string' || folder.trim() === '') throw new Error('Folder path is required');
+  const s = await ensureStore();
+  if (!watchers.has(folderKey(folder)) && watchers.size >= MAX_FOLDERS) {
+    throw new Error(`At most ${MAX_FOLDERS} folders can be watched`);
+  }
+  await startFolder(folder, s);
+  const warnings: Warning[] = [];
+  const key = folderKey(folder);
+  const folders = settings.folders.some((f) => folderKey(f) === key) ? settings.folders : [...settings.folders, folder];
+  await saveFolderList(folders, warnings);
+  return watchState(s, warnings);
+}
+
+async function removeFolder(folder: unknown): Promise<WatchState> {
+  if (typeof folder !== 'string' || folder.trim() === '') throw new Error('Folder path is required');
+  const s = await ensureStore();
+  const key = folderKey(folder);
+  const entry = watchers.get(key);
+  watchers.delete(key);
+  if (entry) await entry.fw.stop();
+  const warnings: Warning[] = [];
+  await saveFolderList(
+    settings.folders.filter((f) => folderKey(f) !== key),
+    warnings,
+  );
+  return watchState(s, warnings);
+}
+
+/** Starts the folders saved in the settings. A folder that cannot be watched (moved, drive missing) is reported, not dropped. */
+async function resumeWatching(): Promise<WatchState> {
+  const s = await ensureStore();
+  const warnings: Warning[] = [];
+  for (const folder of settings.folders) {
+    try {
+      await startFolder(folder, s);
+    } catch (e) {
+      console.error(`[main] cannot watch ${folder}:`, e);
+      warnings.push({ code: 'FOLDER_UNAVAILABLE', message: `Cannot watch ${folder}: ${errMsg(e)}` });
+    }
+  }
+  return watchState(s, warnings);
 }
 
 async function processPair(raw: unknown): Promise<ProcessPairResult> {
@@ -193,10 +254,10 @@ async function processPair(raw: unknown): Promise<ProcessPairResult> {
   const newSeq = asSeq(req.newSeq, 'newSeq');
   const oldSeq = req.oldSeq === null || req.oldSeq === undefined ? null : asSeq(req.oldSeq, 'oldSeq');
   const diffMode = req.diffMode === 'topology' ? 'topology' : 'designator';
-  const store = await SnapshotStore.open(requireFolder());
-  const newSnap = await store.getVersion(newSeq);
+  const s = await ensureStore();
+  const newSnap = await s.getVersion(newSeq);
   if (!newSnap) throw new Error(`Snapshot ${newSeq} not found`);
-  const oldSnap = oldSeq === null ? undefined : await store.getVersion(oldSeq);
+  const oldSnap = oldSeq === null ? undefined : await s.getVersion(oldSeq);
   if (oldSeq !== null && !oldSnap) throw new Error(`Snapshot ${oldSeq} not found`);
   if (oldSnap && oldSnap.projectId !== newSnap.projectId) {
     throw new Error('Versions from different projects cannot be compared');
@@ -212,7 +273,7 @@ async function processPair(raw: unknown): Promise<ProcessPairResult> {
   });
   return {
     ...value,
-    warnings: [...store.warnings, ...value.warnings],
+    warnings: [...s.warnings, ...value.warnings],
     oldMeta: oldSnap ? metaOf(oldSnap) : null,
     newMeta: metaOf(newSnap),
   };
@@ -235,7 +296,7 @@ function safeReportName(v: unknown): string {
 async function exportReport(markdown: unknown, suggestedName: unknown): Promise<ExportReportResult> {
   const text = asText(markdown, 'markdown');
   const name = safeReportName(suggestedName);
-  const dir = watcher?.folder ?? settings.folder ?? app.getPath('documents');
+  const dir = [...watchers.values()][0]?.folder ?? settings.folders[0] ?? app.getPath('documents');
   const opts = {
     title: 'Export review report',
     defaultPath: join(dir, name),
@@ -317,6 +378,7 @@ async function migrateLegacyAiKey(): Promise<void> {
     console.error('[main] migrating the legacy AI key failed:', e);
   }
 }
+
 function asHexColor(v: unknown, name: string): string {
   if (typeof v !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(v)) throw new Error(`${name} must be a #rrggbb color`);
   return v;
@@ -341,7 +403,7 @@ function registerIpc(): void {
     return null;
   });
   handle(IPC.chooseFolder, async () => {
-    const opts = { properties: ['openDirectory' as const], defaultPath: settings.folder ?? undefined };
+    const opts = { properties: ['openDirectory' as const], defaultPath: settings.folders[settings.folders.length - 1] };
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
     return r.canceled ? null : (r.filePaths[0] ?? null);
   });
@@ -351,34 +413,29 @@ function registerIpc(): void {
     await saveSettings(settingsFile, settings);
     return { ...settings };
   });
-  handle(IPC.startWatching, startWatching);
-  handle(IPC.stopWatching, async () => {
-    await stopWatcher();
-    return null;
-  });
-  handle(IPC.listVersions, async () => (await SnapshotStore.open(requireFolder())).listVersions());
-  handle(IPC.listProjects, async () => (await SnapshotStore.open(requireFolder())).listProjects());
-  // Project edits go through the watcher's own store instance (and its write queue) so nothing is overwritten.
+  handle(IPC.addFolder, addFolder);
+  handle(IPC.removeFolder, removeFolder);
+  handle(IPC.resumeWatching, resumeWatching);
+  handle(IPC.listVersions, async () => (await ensureStore()).listVersions());
+  handle(IPC.listProjects, async () => (await ensureStore()).listProjects());
+  // Project and version edits go through the shared store, which serializes them with the watchers' writes.
   handle(IPC.renameProject, async (id: unknown, name: unknown) => {
-    const w = requireWatcher();
     const projectId = asProjectId(id, 'projectId');
     if (typeof name !== 'string') throw new Error('name must be a string');
-    return w.runExclusive(() => w.store.renameProject(projectId, name));
+    return (await ensureStore()).renameProject(projectId, name);
   });
   handle(IPC.mergeProjects, async (from: unknown, into: unknown) => {
-    const w = requireWatcher();
     const fromId = asProjectId(from, 'fromId');
     const intoId = asProjectId(into, 'intoId');
-    return w.runExclusive(() => w.store.mergeProjects(fromId, intoId));
+    return (await ensureStore()).mergeProjects(fromId, intoId);
   });
-  handle(IPC.splitVersion, async (seq: unknown) => {
-    const w = requireWatcher();
-    const n = asSeq(seq, 'seq');
-    return w.runExclusive(() => w.store.splitVersion(n));
+  handle(IPC.splitVersion, async (seq: unknown) => (await ensureStore()).splitVersion(asSeq(seq, 'seq')));
+  handle(IPC.setVersionNote, async (seq: unknown, note: unknown) => {
+    if (typeof note !== 'string') throw new Error('note must be a string');
+    return (await ensureStore()).setNote(asSeq(seq, 'seq'), note);
   });
   handle(IPC.getVersion, async (seq: unknown) => {
-    const store = await SnapshotStore.open(requireFolder());
-    return (await store.getVersion(asSeq(seq, 'seq'))) ?? null;
+    return ((await (await ensureStore()).getVersion(asSeq(seq, 'seq'))) ?? null);
   });
   handle(IPC.processPair, processPair);
 }
@@ -438,14 +495,18 @@ function createWindow(): void {
   });
 }
 
-/** Closes the watcher (cancels debounce timers, drains in-flight snapshot writes) and the worker. */
+/** Closes all watchers (cancels debounce timers, drains in-flight snapshot writes) and the worker. */
 function cleanup(): Promise<void> {
   if (!cleanupPromise) {
     cleanupPromise = (async () => {
-      try {
-        await stopWatcher();
-      } catch (e) {
-        console.error('[main] watcher stop failed:', e);
+      const entries = [...watchers.values()];
+      watchers.clear();
+      for (const { folder, fw } of entries) {
+        try {
+          await fw.stop();
+        } catch (e) {
+          console.error(`[main] watcher stop failed for ${folder}:`, e);
+        }
       }
       const w = worker;
       worker = null;
@@ -476,6 +537,7 @@ app
     if (process.platform === 'win32') app.setAppUserModelId('dev.spicerewind.app');
     settingsFile = join(app.getPath('userData'), 'settings.json');
     settings = await loadSettings(settingsFile);
+    storeDir = join(app.getPath('userData'), 'snapshots');
     aiConfigFile = join(app.getPath('userData'), 'ai-config.json');
     aiSettings = await loadAiSettings(aiConfigFile);
     await migrateLegacyAiKey();

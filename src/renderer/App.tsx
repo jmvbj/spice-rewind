@@ -10,8 +10,9 @@ import {
   type Lang,
 } from "./i18n";
 import { AiSettings } from "./panes/AiSettings";
+import { StorageInfo } from "./panes/StorageInfo";
 import { SettingsDialog } from "./panes/SettingsDialog";
-import { applyTheme, loadTheme, saveTheme, type Theme } from "./theme";
+import { applyTheme, DEFAULT_THEME, loadTheme, saveTheme, type Theme } from "./theme";
 import { TimelinePane } from "./panes/TimelinePane";
 import { VersionTimelinePane } from "./panes/VersionTimelinePane";
 import { DiffPane } from "./panes/DiffPane";
@@ -45,8 +46,12 @@ function Shell({ children, sound, reduced: reducedProp, notice, showLinks, setti
   const reduced = reducedProp ? reducedProp.value : localReduced;
   const setReduced = reducedProp ? reducedProp.onChange : setLocalReduced;
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [theme, setTheme] = useState<Theme>(() => loadTheme());
+  // Desktop mode (preload bridge present) uses the integrated title bar and the colour theme;
+  // the web build is a plain demo without a theme.
+  const desktop = typeof window !== "undefined" && window.spiceRewind !== undefined;
+  const [theme, setTheme] = useState<Theme>(() => (desktop ? loadTheme() : DEFAULT_THEME));
   useEffect(() => {
+    if (!desktop) return;
     applyTheme(theme);
     const bridge = window.spiceRewind;
     if (!bridge) return;
@@ -56,13 +61,11 @@ function Shell({ children, sound, reduced: reducedProp, notice, showLinks, setti
         if (!r.ok) console.error("theme: cannot recolor the title bar:", r.error);
       })
       .catch((e: unknown) => console.error("theme: cannot recolor the title bar:", e));
-  }, [theme]);
+  }, [desktop, theme]);
   const changeTheme = useCallback((next: Theme) => {
     setTheme(next);
     saveTheme(next);
   }, []);
-  // Desktop mode (preload bridge present) uses the integrated title bar; the web build is unchanged.
-  const desktop = typeof window !== "undefined" && window.spiceRewind !== undefined;
   return (
     <div className={`crt${reduced ? " crt-reduced" : ""}${desktop ? " desktop" : ""}`}>
       <header className="app-header">
@@ -89,7 +92,7 @@ function Shell({ children, sound, reduced: reducedProp, notice, showLinks, setti
         <SettingsDialog
           onClose={() => setSettingsOpen(false)}
           reduced={{ value: reduced, onChange: setReduced }}
-          theme={{ value: theme, onChange: changeTheme }}
+          theme={desktop ? { value: theme, onChange: changeTheme } : undefined}
           sound={sound}
         >
           {settingsExtra}
@@ -184,7 +187,12 @@ function DesktopApp({ api }: { api: SpiceRewindApi }) {
     <Shell
       sound={{ value: sound, onChange: changeSound }}
       reduced={{ value: reduced, onChange: changeReduced }}
-      settingsExtra={<AiSettings api={api} />}
+      settingsExtra={
+        <>
+          <StorageInfo dir={wb.storeDir} />
+          <AiSettings api={api} />
+        </>
+      }
       notice={notice ? { text: notice, onDismiss: () => setNotice(null) } : null}
     >
       <VersionTimelinePane wb={wb} />

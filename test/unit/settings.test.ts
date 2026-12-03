@@ -24,26 +24,39 @@ describe('desktop settings', () => {
 
   it('round-trips through an atomic write and leaves no temp file', async () => {
     const file = join(tmp(), 'sub', 'settings.json');
-    await saveSettings(file, { folder: 'D:\\设计\\板子', reducedEffects: true, language: 'zh', sound: false });
-    expect(await loadSettings(file)).toEqual({ folder: 'D:\\设计\\板子', reducedEffects: true, language: 'zh', sound: false });
+    await saveSettings(file, { folders: ['D:\\设计\\板子', 'E:\\另一个'], reducedEffects: true, language: 'zh', sound: false });
+    expect(await loadSettings(file)).toEqual({ folders: ['D:\\设计\\板子', 'E:\\另一个'], reducedEffects: true, language: 'zh', sound: false });
     expect(() => readFileSync(`${file}.tmp`)).toThrow();
   });
 
   it('drops unknown and ill-typed fields', () => {
-    expect(sanitizeSettings({ folder: 42, reducedEffects: 'yes', extra: 1 })).toEqual(DEFAULT_SETTINGS);
+    expect(sanitizeSettings({ folders: 42, folder: 42, reducedEffects: 'yes', extra: 1 })).toEqual(DEFAULT_SETTINGS);
     expect(sanitizeSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(sanitizeSettings({ language: 'fr' }).language).toBe('en');
     expect(sanitizeSettings({ language: 'fr' }, { ...DEFAULT_SETTINGS, language: 'zh' }).language).toBe('zh');
     expect(sanitizeSettings({ language: 'zh' }).language).toBe('zh');
-    expect(sanitizeSettings({ folder: 'a' }).language).toBe('en'); // old settings file without the field
-    expect(sanitizeSettings({ folder: null }, { folder: 'x', reducedEffects: true, language: 'zh', sound: false })).toEqual({ folder: null, reducedEffects: true, language: 'zh', sound: false });
+    expect(sanitizeSettings({ folders: ['a'] }).language).toBe('en'); // old settings file without the field
+    expect(sanitizeSettings({ folders: [] }, { folders: ['x'], reducedEffects: true, language: 'zh', sound: false })).toEqual({ folders: [], reducedEffects: true, language: 'zh', sound: false });
   });
 
   it('defaults sound to true and validates its type', () => {
     expect(DEFAULT_SETTINGS.sound).toBe(true);
-    expect(sanitizeSettings({ folder: 'a' }).sound).toBe(true);
+    expect(sanitizeSettings({ folders: ['a'] }).sound).toBe(true);
     expect(sanitizeSettings({ sound: false }).sound).toBe(false);
     expect(sanitizeSettings({ sound: 'no' }).sound).toBe(true);
     expect(sanitizeSettings({ sound: 0 }, { ...DEFAULT_SETTINGS, sound: false }).sound).toBe(false);
+  });
+
+  it('migrates the single folder of older versions to a list', () => {
+    expect(sanitizeSettings({ folder: 'D:\\old' }).folders).toEqual(['D:\\old']);
+    expect(sanitizeSettings({ folder: null }).folders).toEqual([]);
+    expect(sanitizeSettings({ folder: '' }).folders).toEqual([]);
+  });
+
+  it('keeps a clean folder list: strings only, no blanks, no duplicates, at most 20', () => {
+    expect(sanitizeSettings({ folders: ['a', 'a', '', '  ', 3, null, 'b'] }).folders).toEqual(['a', 'b']);
+    const many = Array.from({ length: 30 }, (_, i) => `f${i}`);
+    expect(sanitizeSettings({ folders: many }).folders).toHaveLength(20);
+    expect(sanitizeSettings({}, { ...DEFAULT_SETTINGS, folders: ['kept'] }).folders).toEqual(['kept']);
   });
 });

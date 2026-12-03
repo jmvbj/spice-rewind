@@ -331,3 +331,9 @@ body {
 .vt-project > details > summary { cursor: pointer; }
 .vt-select-merge { font: inherit; color: var(--fg); background: #000; border: 1px solid var(--border); padding: 4px 6px; }
 .pack-bottom { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--border); }
+.vt-folders { list-style: none; margin: 0 0 8px; padding: 0; }
+.vt-folders li { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.vt-folder-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vt-note { flex-basis: 100%; padding-left: 4px; overflow-wrap: anywhere; }
+.vt-note-edit { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.vt-row { flex-wrap: wrap; }

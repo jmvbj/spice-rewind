@@ -3,7 +3,7 @@
 // (self-contained snapshot). Every snapshot belongs to one project; history and diffs never cross projects.
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { generateSpice, identifyProject, matchProjects, parseNetlist, sourceStem } from '../core/index';
 import type { EngineError, NetlistModel, ProjectIdentity, Warning } from '../core/index';
 
@@ -24,7 +24,13 @@ export interface SnapshotMeta {
   projectId: string;
   /** 1-based revision number inside the project. */
   rev: number;
+  /** Folder the netlist file was saved in (several folders can feed one store). */
+  sourceDir?: string;
+  /** Free-text remark added by the user. */
+  note?: string;
 }
+
+export const MAX_NOTE_CHARS = 200;
 
 export interface Snapshot extends SnapshotMeta {
   spice: string;
@@ -139,6 +145,8 @@ function toMeta(s: { [K in keyof SnapshotMeta]?: unknown } & Omit<SnapshotMeta, 
     netCount: s.netCount,
     projectId: typeof s.projectId === 'string' ? s.projectId : '',
     rev: typeof s.rev === 'number' && Number.isInteger(s.rev) ? s.rev : 0,
+    ...(typeof s.sourceDir === 'string' && s.sourceDir !== '' ? { sourceDir: s.sourceDir } : {}),
+    ...(typeof s.note === 'string' && s.note !== '' ? { note: s.note } : {}),
   };
 }
 
@@ -182,18 +190,40 @@ export class SnapshotStore {
   private index: SnapshotMeta[] = [];
   private projects: ProjectRecord[] = [];
   private fileNames = new Map<number, string>();
+  /** Serializes every write, so several watchers can feed one store at the same time. */
+  private lock: Promise<unknown> = Promise.resolve();
 
-  private constructor(readonly folder: string) {}
+  private constructor(
+    readonly folder: string,
+    private readonly storeDir: string,
+  ) {}
 
+  /** The directory that holds index.json, projects.json and the snapshot files. */
   get dir(): string {
-    return join(this.folder, STORE_DIR_NAME);
+    return this.storeDir;
   }
 
-  /** Opens (does not create) the store for a watched folder. Never throws for corrupt data. */
+  /** Opens (does not create) the store kept inside a watched folder (`<folder>/.spicerewind`). Never throws for corrupt data. */
   static async open(folder: string): Promise<SnapshotStore> {
-    const store = new SnapshotStore(folder);
+    const store = new SnapshotStore(folder, join(folder, STORE_DIR_NAME));
     await store.load();
     return store;
+  }
+
+  /** Opens (does not create) a store kept in `dir` itself, for example one shared by several watched folders. */
+  static async openAt(dir: string): Promise<SnapshotStore> {
+    const store = new SnapshotStore(dir, dir);
+    await store.load();
+    return store;
+  }
+
+  private exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.lock.then(fn, fn);
+    this.lock = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   }
 
   private warn(code: string, message: string): void {
@@ -425,7 +455,15 @@ export class SnapshotStore {
     }
     const snap = await this.readSnapshotFile(fileName);
     // The index is the source of truth for project and revision (they change on merge/split).
-    return snap ? { ...snap, projectId: meta.projectId, rev: meta.rev } : undefined;
+    return snap
+      ? {
+          ...snap,
+          projectId: meta.projectId,
+          rev: meta.rev,
+          ...(meta.sourceDir !== undefined ? { sourceDir: meta.sourceDir } : {}),
+          ...(meta.note !== undefined ? { note: meta.note } : {}),
+        }
+      : undefined;
   }
 
   /** Latest snapshot meta overall, or of one project. */
@@ -458,7 +496,11 @@ export class SnapshotStore {
    * snapshot of a project (or, for `initialScan`, to any stored snapshot) or fails to parse (existing snapshots
    * stay untouched). Throws SnapshotWriteError on I/O failure.
    */
-  async addVersion(sourcePath: string, text: string, options: AddVersionOptions = {}): Promise<AddVersionResult> {
+  addVersion(sourcePath: string, text: string, options: AddVersionOptions = {}): Promise<AddVersionResult> {
+    return this.exclusive(() => this.addVersionLocked(sourcePath, text, options));
+  }
+
+  private async addVersionLocked(sourcePath: string, text: string, options: AddVersionOptions): Promise<AddVersionResult> {
     const sourceName = basename(sourcePath);
     const hash = hashText(text);
 
@@ -489,6 +531,7 @@ export class SnapshotStore {
       netCount: model.nets.length,
       projectId: project.id,
       rev: this.index.filter((m) => m.projectId === project.id).length + 1,
+      sourceDir: dirname(sourcePath),
     };
     const fileName = versionFileName(meta.seq, sourceName);
     const snapshot: Snapshot = { ...meta, spice, model };
@@ -510,7 +553,11 @@ export class SnapshotStore {
   }
 
   /** Renames a project. An empty name unlocks it and restores the automatic name. */
-  async renameProject(projectId: string, name: string): Promise<ProjectInfo> {
+  renameProject(projectId: string, name: string): Promise<ProjectInfo> {
+    return this.exclusive(() => this.renameProjectLocked(projectId, name));
+  }
+
+  private async renameProjectLocked(projectId: string, name: string): Promise<ProjectInfo> {
     const p = this.projects.find((x) => x.id === projectId);
     if (!p) throw new Error(`Unknown project: ${projectId}`);
     const trimmed = typeof name === 'string' ? name.trim() : '';
@@ -530,7 +577,11 @@ export class SnapshotStore {
   }
 
   /** Moves every version of `fromId` into `intoId` and removes `fromId`. */
-  async mergeProjects(fromId: string, intoId: string): Promise<ProjectInfo> {
+  mergeProjects(fromId: string, intoId: string): Promise<ProjectInfo> {
+    return this.exclusive(() => this.mergeProjectsLocked(fromId, intoId));
+  }
+
+  private async mergeProjectsLocked(fromId: string, intoId: string): Promise<ProjectInfo> {
     if (fromId === intoId) throw new Error('Cannot merge a project into itself');
     const from = this.projects.find((p) => p.id === fromId);
     const into = this.projects.find((p) => p.id === intoId);
@@ -559,7 +610,31 @@ export class SnapshotStore {
   }
 
   /** Moves one version into a new project of its own (for a version that was filed under the wrong project). */
-  async splitVersion(seq: number): Promise<ProjectInfo> {
+  splitVersion(seq: number): Promise<ProjectInfo> {
+    return this.exclusive(() => this.splitVersionLocked(seq));
+  }
+
+  /** Sets (or, with an empty text, clears) the remark of a version. */
+  setNote(seq: number, note: string): Promise<SnapshotMeta> {
+    return this.exclusive(async () => {
+      const meta = this.index.find((m) => m.seq === seq);
+      if (!meta) throw new Error(`Unknown snapshot sequence number: ${seq}`);
+      const text = typeof note === 'string' ? note.trim().slice(0, MAX_NOTE_CHARS) : '';
+      const before = meta.note;
+      if (text === '') delete meta.note;
+      else meta.note = text;
+      try {
+        await this.persist();
+      } catch (e) {
+        if (before === undefined) delete meta.note;
+        else meta.note = before;
+        throw new SnapshotWriteError(this.dir, e);
+      }
+      return { ...meta };
+    });
+  }
+
+  private async splitVersionLocked(seq: number): Promise<ProjectInfo> {
     const meta = this.index.find((m) => m.seq === seq);
     if (!meta) throw new Error(`Unknown snapshot sequence number: ${seq}`);
     const siblings = this.index.filter((m) => m.projectId === meta.projectId);
