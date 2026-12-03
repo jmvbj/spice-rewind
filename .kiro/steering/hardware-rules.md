@@ -30,7 +30,7 @@ export const DEFAULT_RULES: RuleTable = {
 |---|---|---|
 | Floating pin | Pin belongs to no net, or to a net containing only that pin | warn |
 | Single-ended passive | Two-pin R/C/L has one pin on a net with no other pin | warn |
-| Missing I2C pull-up | Net name contains `SDA` or `SCL` (case-insensitive) and no resistor on it has its other pin on a Power_Net | error |
+| Missing I2C pull-up | Net is an I2C net (net name contains `SDA` or `SCL`, case-insensitive, or any pin on it has a part pin name containing `SDA` or `SCL`, e.g. `QMC5883L-SCL`) and no resistor on it has its other pin on a Power_Net | error |
 | Decoupling count | Per Power_Net, count capacitors between it and a Ground_Net | info |
 | Decoupling minimum | Count is below `minDecoupling` | warn |
 | Power-ground short | Power_Net tied to Ground_Net directly or through a 0 ohm resistor | error |

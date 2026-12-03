@@ -3,16 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "eda2spice": "dist/cli/eda2spice.js",
+    "spicediff": "dist/cli/spicediff.js",
+    "spiceaudit": "dist/cli/spiceaudit.js"
+  },
   "scripts": {
     "test": "vitest --run",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json --noEmit",
-    "build:web": "vite build"
+    "build:web": "vite build",
+    "build:cli": "vite build -c vite.cli.config.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

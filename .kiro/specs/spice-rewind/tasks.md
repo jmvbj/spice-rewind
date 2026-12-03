@@ -19,7 +19,7 @@ Environment notes (Windows PowerShell):
 
 ## Tasks
 
-- [ ] 1. Project scaffold, repository hygiene and steering files
+- [x] 1. Project scaffold, repository hygiene and steering files
   - [x] 1.1 Scaffold the project
     - Create `package.json`, `tsconfig.json`, `tsconfig.core.json` (no DOM or Node libs, enforces core purity), `vite.config.ts` and a vitest config.
     - Add dependencies: react, react-dom, vite, typescript, vitest, fast-check. Add `@modelcontextprotocol/sdk`, `zod`, `chokidar`, `electron`, `electron-builder` as dependencies when first needed, after checking `package.json` for existing entries.
@@ -34,51 +34,51 @@ Environment notes (Windows PowerShell):
   - [x] 1.3 Write steering files
     - Create `.kiro/steering/product.md` (what SPICE Rewind is, no simulation, 1973 card-deck and pipe philosophy), `tech.md` (stack, pure-core rule, `npm.cmd` on Windows, vitest and fast-check), `structure.md` (directory layout and dependency rule) and `hardware-rules.md` (audit rules and default Rule_Table).
     - _Requirements: 13.7_
-  - [-] 1.4 Initialize git and make the first commit
+  - [x] 1.4 Initialize git and make the first commit
     - Run `git init`, stage the scaffold, `LICENSE`, `.gitignore`, `samples/`, `.kiro/` (specs, steering) by name and commit.
     - Verify `git status` shows `.kiro/` tracked.
     - _Requirements: 13.7_
 
-- [ ] 2. Core types, format detection and Protel parser
-  - [~] 2.1 Create shared core types and utilities
+- [x] 2. Core types, format detection and Protel parser
+  - [x] 2.1 Create shared core types and utilities
     - In `src/core/types.ts` define `Result<T>`, `EngineError`, `Warning`, `ElectricalType`, `Pin`, `Component`, `Net`, `NetlistModel`.
     - In `src/core/naturalSort.ts` implement Natural_Sort (alphabetic prefix, then integer suffix).
     - In `src/core/rules.ts` define `RuleTable` and `DEFAULT_RULES`, plus ground-net and auto-net helper predicates.
     - _Requirements: 4.2, 6.3, 7.11, 15.1_
-  - [~] 2.2 Implement the format detector
+  - [x] 2.2 Implement the format detector
     - In `src/core/detect.ts` implement `detectFormat`: strip BOM, return `EMPTY` with message "Netlist is empty" for null, undefined or empty input, detect Protel by the first non-blank line, detect KiCad by `(export` with `(components`, otherwise `UNKNOWN_FORMAT` listing supported formats. Never look at the file extension.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.8_
-  - [~] 2.3 Implement the Protel parser
+  - [x] 2.3 Implement the Protel parser
     - In `src/core/parseProtel.ts` implement `parseProtel` as a line state machine: normalize BOM and CRLF/LF, parse Component_Blocks (DESIGNATOR, FOOTPRINT, PARTTYPE, DESCRIPTION, key/value pairs until `*`, then `]`) and Net_Blocks (name, pin lines `U2-26 RP2354A-RUN Passive`), preserve non-ASCII text, take `value` from `Value` then `Name`.
     - Return `UNCLOSED_BLOCK` with block type and start line, and a warning for pins whose designator has no component block.
     - Inspect the real sample files in `samples/` first to confirm the structure.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7_
-  - [~] 2.4 Add sample-file parse tests
+  - [x] 2.4 Add sample-file parse tests
     - In `test/unit/samples.test.ts` parse both files in `samples/` and assert no error, 72 components and 43 nets for version A, and 71 components for version B.
     - _Requirements: 1.8, 17.1_
   - [ ]* 2.5 Write unit tests for detector and Protel parser
     - Cover BOM, CRLF and LF, CJK property values, empty/null input, unknown format, unclosed block with line number, dangling pin warning.
     - _Requirements: 1.2, 1.4, 1.5, 1.6, 1.7, 3.4, 3.5, 3.8, 17.1_
 
-- [ ] 3. KiCad parser and parse entry point
-  - [~] 3.1 Implement the KiCad parser
+- [x] 3. KiCad parser and parse entry point
+  - [x] 3.1 Implement the KiCad parser
     - In `src/core/parseKicad.ts` implement an S-expression tokenizer and reader and map `comp` and `net` nodes into `NetlistModel` (reference, value, footprint, libsource, nodes). Return `UNBALANCED_PARENS` with a line number on failure.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5_
-  - [~] 3.2 Implement the parse entry point
+  - [x] 3.2 Implement the parse entry point
     - In `src/core/parse.ts` implement `parseNetlist(input, sourceName)` that runs `detectFormat` then dispatches to the matching parser. Null or undefined input returns an error value.
     - _Requirements: 3.1, 3.8, 15.1_
   - [ ]* 3.3 Write unit tests for the KiCad parser and `parseNetlist`
     - Use a small inline KiCad fixture in `test/fixtures/`; cover unbalanced parentheses and model-shape parity with Protel output.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 17.1_
 
-- [ ] 4. Canonical SPICE generation
-  - [~] 4.1 Implement the SPICE generator
+- [x] 4. Canonical SPICE generation
+  - [x] 4.1 Implement the SPICE generator
     - In `src/core/generateSpice.ts` implement `generateSpice(model)`: `*` header (source, format, component count, net count), one line per component sorted with Natural_Sort, nets in ascending numeric pin order, ground nets to `0`, `NC_<Designator>_<PinId>` for unconnected pins, whitespace in net, value and footprint replaced with `_`. Derive all ordering from content.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.7, 4.8, 15.2_
-  - [~] 4.2 Create the shared fast-check arbitrary
+  - [x] 4.2 Create the shared fast-check arbitrary
     - In `test/property/arbitraries.ts` create generators for random `NetlistModel` values (components, nets, pins, ground, auto and power nets, whitespace in names) plus helpers to shuffle ordering and to apply an injective designator renaming.
     - _Requirements: 17.2, 17.3, 17.4, 17.5_
-  - [~] 4.7 Implement the Canonical_SPICE reader
+  - [x] 4.7 Implement the Canonical_SPICE reader
     - In `src/core/parseSpice.ts` implement `parseSpice(text)` that reads Canonical_SPICE back into a `NetlistModel` (used by `spiceaudit` stdin input and the reparse property). Detect it in `parse.ts` via the `*` header, and keep `detectFormat` behavior for Protel and KiCad unchanged.
     - _Requirements: 4.6, 10.4_
   - [ ]* 4.3 Write property test for ordering independence
@@ -94,11 +94,11 @@ Environment notes (Windows PowerShell):
     - **Property 4: Every emitted field is a single token**
     - **Validates: Requirements 4.8**
 
-- [ ] 5. Diff engine
-  - [~] 5.1 Implement the diff engine
+- [x] 5. Diff engine
+  - [x] 5.1 Implement the diff engine
     - In `src/core/diff.ts` implement `diffModels(a, b, mode)` with Designator_Mode and Topology_Mode, Component_Signature with pin-set identity for Auto_Nets, added, removed, rewired (`R13 pin 1: IO1 -> NET`), changed value or footprint, and `touchedNets`. Add a text formatter for the Diff_Report. Handle zero-component models.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.11, 15.2_
-  - [~] 5.2 Add sample diff test for IO1 and R13
+  - [x] 5.2 Add sample diff test for IO1 and R13
     - In `test/unit/samples.diff.test.ts` diff sample version A against version B and assert component `R13` is removed and net `IO1` loses pin `R13-1` (leaving `U2-3` and `U4-1`).
     - _Requirements: 6.12, 17.6_
   - [ ]* 5.3 Write property test for self-diff
@@ -111,14 +111,14 @@ Environment notes (Windows PowerShell):
     - **Property 7: Topology mode is invariant under consistent renaming**
     - **Validates: Requirements 6.2, 6.10**
 
-- [ ] 6. Audit engine
-  - [~] 6.1 Implement connectivity and value rules
+- [x] 6. Audit engine
+  - [x] 6.1 Implement connectivity and value rules
     - In `src/core/audit.ts` implement `AuditFinding`, `audit(model, rules, changedNets?)`, resistor value parsing (`k`, `M`, `R`, `u`, `n`, `p` suffixes) and rules: floating pins, single-ended two-pin passives, value/footprint mismatch, unparseable resistor value (info, skips value rules).
     - _Requirements: 7.1, 7.2, 7.8, 7.9_
-  - [~] 6.2 Implement power and bus rules
+  - [x] 6.2 Implement power and bus rules
     - In `src/core/audit.ts` add I²C pull-up check for `SDA`/`SCL` nets, decoupling capacitor count (info) and minimum (warn), power-to-ground short (error), and resistor divider voltage (info). Read all thresholds and power patterns from the Rule_Table.
     - _Requirements: 7.3, 7.4, 7.5, 7.6, 7.7, 7.11_
-  - [~] 6.3 Implement changed-nets filter and sorting
+  - [x] 6.3 Implement changed-nets filter and sorting
     - In `src/core/audit.ts` filter findings to those touching `changedNets` when supplied, and sort by severity (error, warn, info) then rule id. Add a text formatter for findings.
     - _Requirements: 7.10, 7.12_
   - [ ]* 6.4 Write property test for sorted findings
@@ -131,13 +131,13 @@ Environment notes (Windows PowerShell):
     - Cover each rule with a passing and failing example, including the sample files and unparseable values.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 17.1_
 
-- [ ] 7. AI review pack builder
-  - [~] 7.1 Implement the AI pack builder
+- [x] 7. AI review pack builder
+  - [x] 7.1 Implement the AI pack builder
     - In `src/core/aiPack.ts` implement `buildAiPack` joining, in order, review rules text, diff report, audit findings, canonical SPICE and ASCII view. When no diff exists, replace the diff section with a line stating no earlier version exists. The ASCII view input is an optional string (empty placeholder until task 16). Add a unit test in `test/unit/aiPack.test.ts`.
     - _Requirements: 8.2, 8.5_
 
 - [ ] 8. CLI tools
-  - [~] 8.1 Implement `eda2spice`
+  - [-] 8.1 Implement `eda2spice`
     - In `src/cli/eda2spice.ts` read a file argument or stdin, write only Canonical_SPICE to stdout, errors to stderr with a non-zero exit code. Add `bin` entries in `package.json` and a shared `src/cli/io.ts` helper.
     - _Requirements: 10.1, 10.5, 10.7_
   - [~] 8.2 Implement `spicediff`

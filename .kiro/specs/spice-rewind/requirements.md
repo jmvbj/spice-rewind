@@ -151,7 +151,7 @@ Requirements are grouped as Core (Requirements 1-8, 14-17) and Add-on (Requireme
 
 1. WHEN a pin of a component belongs to no net or to a net containing only that pin, THE Audit_Engine SHALL report an Audit_Finding of severity warn naming the designator and pin.
 2. WHEN a two-pin passive component (resistor, capacitor or inductor) has one pin connected to a net that contains no other pin, THE Audit_Engine SHALL report an Audit_Finding of severity warn naming the component.
-3. WHEN a net name contains `SDA` or `SCL` (case-insensitive) and the net has no resistor whose other pin is connected to a Power_Net, THE Audit_Engine SHALL report an Audit_Finding of severity error stating that the pull-up is missing.
+3. WHEN a net name contains `SDA` or `SCL` (case-insensitive), or any pin on the net has a part pin name containing `SDA` or `SCL`, and the net has no resistor whose other pin is connected to a Power_Net, THE Audit_Engine SHALL report an Audit_Finding of severity error stating that the pull-up is missing.
 4. WHEN a Power_Net is audited, THE Audit_Engine SHALL count the capacitors connected between that Power_Net and a Ground_Net and report the count as an Audit_Finding of severity info.
 5. WHEN the count of decoupling capacitors on a Power_Net is lower than the minimum in the Rule_Table, THE Audit_Engine SHALL report an Audit_Finding of severity warn.
 6. WHEN a Power_Net is connected to a Ground_Net through a resistor of 0 Ω or through a direct connection, THE Audit_Engine SHALL report an Audit_Finding of severity error.
