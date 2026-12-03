@@ -240,27 +240,27 @@ Environment notes (Windows PowerShell):
     - Persist the language (desktop settings file, web `localStorage`) and apply it on next launch in both builds.
     - _Requirements: 12.3, 12.4_
 
-- [ ] 18. Lower priority: notifications and beep (droppable)
-  - [-] 18.1 Add new-version notification and CRT beep
+- [x] 18. Lower priority: notifications and beep (droppable)
+  - [x] 18.1 Add new-version notification and CRT beep
     - In `src/main/notify.ts` show a Windows notification with the sequence number and changed component count when a snapshot is created, play a short beep unless sound is disabled in settings, and on notification rejection log the error and show the text in-window.
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
 
-- [ ] 19. Packaging
-  - [~] 19.1 Configure the portable Windows executable
+- [x] 19. Packaging
+  - [x] 19.1 Configure the portable Windows executable
     - Create `electron-builder.yml` for a portable Windows `.exe` and add a `build:desktop` script. Set `ELECTRON_MIRROR` in the documented command when needed. No code signing.
     - _Requirements: 13.5_
-  - [~] 19.2 Configure the static web build for GitHub Pages
+  - [x] 19.2 Configure the static web build for GitHub Pages
     - Set the Vite `base` and add a `build:web` script producing a static bundle that includes the bundled samples.
     - _Requirements: 13.4_
 
 - [ ] 20. Documentation, deploy and submission material
-  - [~] 20.1 Write the README
+  - [x] 20.1 Write the README
     - Create English `README.md`: what the product is and is not, install and run, CLI usage with pipes, MCP setup, Windows SmartScreen instructions ("More info" then "Run anyway") for the unsigned portable exe, and how Kiro specs, steering, hooks and MCP were used to build it. Link `.kiro/specs/spice-rewind/`.
     - _Requirements: 13.5, 13.7_
-  - [~] 20.2 Add GitHub Pages deploy and Release automation
+  - [-] 20.2 Add GitHub Pages deploy and Release automation
     - Create `.github/workflows/pages.yml` that builds and deploys the web demo to GitHub Pages, and `docs/release.md` plus a `scripts/release.ps1` that builds the portable exe and runs `gh release create` with the exe attached.
     - _Requirements: 13.4, 13.5_
-  - [~] 20.3 Write the demo video script and Devpost text
+  - [x] 20.3 Write the demo video script and Devpost text
     - Create `docs/demo-script.md` (a timed 3-minute script: problem, drop two samples, IO1/R13 diff, audit, copy AI pack, Kiro MCP review, close) and `docs/devpost.md` (inspiration, what it does, how it was built with Kiro, challenges, accomplishments, what's next, Resurrection category fit).
     - _Requirements: 13.3_
 
