@@ -37,7 +37,7 @@ export async function buildVersionNotice(
  * Shows a system notification. On any failure (unsupported, show() throws, OS rejects) the error
  * is logged and `onFail` is called once so the caller can display the text in the window.
  */
-export function showSystemNotification(text: NotificationText, onClick: () => void, onFail: () => void): void {
+export function showSystemNotification(text: NotificationText, onClick: () => void, onFail: () => void, icon?: string): void {
   let failed = false;
   const fail = (what: string, err: unknown): void => {
     console.error(`[notify] ${what}:`, err);
@@ -51,7 +51,7 @@ export function showSystemNotification(text: NotificationText, onClick: () => vo
       fail('system notifications are not supported', new Error('Notification.isSupported() is false'));
       return;
     }
-    const n = new Notification({ title: text.title, body: text.body });
+    const n = new Notification({ title: text.title, body: text.body, ...(icon ? { icon } : {}) });
     n.on('click', onClick);
     n.on('failed', (_e, error) => fail('notification failed', error));
     n.show();

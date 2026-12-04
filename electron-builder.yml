@@ -10,6 +10,12 @@ files:
   - package.json
   - "!**/*.map"
   - "!node_modules"
+# The icons also sit next to app.asar (resources/), so the tray, the window and notifications load a plain file.
+extraResources:
+  - from: build/icon.ico
+    to: icon.ico
+  - from: build/icon.png
+    to: icon.png
 extraMetadata:
   main: dist/main/main.js
 # worker_threads cannot load from inside app.asar. The worker, the shared chunk it imports,

@@ -61,8 +61,26 @@ const WORKER = app.isPackaged
   ? join(HERE, 'worker.js').replace(`app.asar${sep}`, `app.asar.unpacked${sep}`)
   : join(HERE, 'worker.js');
 const RENDERER_HTML = join(HERE, '..', 'web', 'index.html');
-// build/icon.png is packaged inside app.asar (see `files` in electron-builder.yml); dist/main -> ../../build works in dev and packaged.
-const WINDOW_ICON = join(HERE, '..', '..', 'build', 'icon.png');
+// Packaged: resources/icon.* (extraResources in electron-builder.yml), a plain file outside app.asar.
+// Development: build/icon.* (dist/main -> ../../build).
+const ICON_DIR = app.isPackaged ? process.resourcesPath : join(HERE, '..', '..', 'build');
+const WINDOW_ICON = join(ICON_DIR, 'icon.png');
+/** Windows picks the right size from the .ico for the tray (16 px at 100 %, 20 or 24 px when scaled). */
+const TRAY_ICON = join(ICON_DIR, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+
+/** The app icon; falls back to the icon embedded in the exe, so Electron's default icon is never shown. */
+async function appIcon(file: string, size?: number): Promise<Electron.NativeImage> {
+  let img = nativeImage.createFromPath(file);
+  if (img.isEmpty()) {
+    console.error(`[main] icon ${file} could not be loaded; using the icon of the exe`);
+    try {
+      img = await app.getFileIcon(process.execPath, { size: 'normal' });
+    } catch (e) {
+      console.error('[main] cannot read the icon of the exe:', e);
+    }
+  }
+  return size && !img.isEmpty() && process.platform !== 'win32' ? img.resize({ width: size, height: size }) : img;
+}
 
 /** Must equal the renderer header height (.crt.desktop .app-header in crt.css). */
 const TITLE_BAR_HEIGHT = 36;
@@ -198,7 +216,7 @@ function focusWindow(): void {
 async function notifyVersion(s: SnapshotStore, meta: SnapshotMeta): Promise<void> {
   try {
     const text = await buildVersionNotice(s, meta, settings.language);
-    showSystemNotification(text, focusWindow, () => send({ type: 'notice', text: `${text.title}: ${text.body}` }));
+    showSystemNotification(text, focusWindow, () => send({ type: 'notice', text: `${text.title}: ${text.body}` }), WINDOW_ICON);
   } catch (e) {
     console.error('[main] new-version notification failed:', e);
     send({
@@ -540,10 +558,9 @@ function updateTrayMenu(): void {
   );
 }
 
-function createTray(): void {
+async function createTray(): Promise<void> {
   try {
-    const icon = nativeImage.createFromPath(WINDOW_ICON);
-    tray = new Tray(icon.isEmpty() ? icon : icon.resize({ width: 16, height: 16 }));
+    tray = new Tray(await appIcon(TRAY_ICON, 16));
     tray.setToolTip('SPICE Rewind');
     tray.on('click', () => focusWindow());
     updateTrayMenu();
@@ -562,7 +579,7 @@ function onWindowClose(e: Electron.Event): void {
   if (!trayHintShown) {
     trayHintShown = true;
     const x = trayTexts();
-    showSystemNotification({ title: x.hintTitle, body: x.hintBody }, focusWindow, () => undefined);
+    showSystemNotification({ title: x.hintTitle, body: x.hintBody }, focusWindow, () => undefined, WINDOW_ICON);
   }
 }
 
@@ -903,6 +920,7 @@ function createWindow(): void {
       webSecurity: true,
     },
   });
+  if (process.platform === 'win32') win.setIcon(WINDOW_ICON);
   win.once('ready-to-show', () => {
     if (!START_HIDDEN) win?.show();
   });
@@ -991,7 +1009,9 @@ app
   .whenReady()
   .then(async () => {
     if (!primaryInstance) return;
-    if (process.platform === 'win32') app.setAppUserModelId('dev.spicerewind.app');
+    // Windows groups taskbar buttons by this id and remembers their icon. Development runs (electron.exe, with
+    // Electron's own icon) get another id, so they never leave Electron's icon on the packaged app's buttons.
+    if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? 'dev.spicerewind.app' : 'dev.spicerewind.app.development');
     settingsFile = join(app.getPath('userData'), 'settings.json');
     settings = await loadSettings(settingsFile);
     storeDir = join(app.getPath('userData'), 'snapshots');
@@ -1000,7 +1020,7 @@ app
     await migrateLegacyAiKey();
     Menu.setApplicationMenu(null);
     registerIpc();
-    createTray();
+    await createTray();
     createWindow();
     startDailyTimer();
   })
