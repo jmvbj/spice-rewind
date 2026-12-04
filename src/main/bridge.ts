@@ -169,6 +169,10 @@ export interface SpiceRewindApi {
   recheckJlc(): Promise<IpcResult<JlcStatus>>;
   /** Exports every JLC EDA project now and adds a version where the design changed. */
   backupJlcNow(): Promise<IpcResult<JlcBackupResult[]>>;
+  /** How many versions saved before the local date `day` (YYYY-MM-DD) a cleanup would delete. */
+  previewPrune(day: string): Promise<IpcResult<{ count: number }>>;
+  /** Deletes the versions saved before `day`, keeping the newest version of every project. */
+  pruneSnapshots(day: string): Promise<IpcResult<{ removed: number; failedFiles: number }>>;
   listVersions(): Promise<IpcResult<SnapshotMeta[]>>;
   listProjects(): Promise<IpcResult<ProjectInfo[]>>;
   /** An empty name restores the automatic name. */

@@ -272,8 +272,12 @@ body {
   97% { opacity: 0.99; }
 }
 
+/* A pane may shrink below the width of its content (long SPICE lines scroll inside it instead). */
+.pane { min-width: 0; }
 @media (max-width: 1000px) {
-  .panes { grid-template-columns: 1fr; }
+  .panes { grid-template-columns: minmax(0, 1fr); }
+  .btn-primary { white-space: normal; overflow-wrap: anywhere; letter-spacing: 0.06em; }
+  .demo-box, .vt-folders { overflow-wrap: anywhere; }
   .pane-body { max-height: 70vh; }
   .crt { overflow: auto; }
 }

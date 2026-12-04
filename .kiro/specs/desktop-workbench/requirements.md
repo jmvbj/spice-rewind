@@ -40,6 +40,16 @@ Out of scope: the adapters (see `kicad-adapter` and `jlceda-adapter`), the web d
 4. Writes to the Store SHALL be serialized, so two folders saving at the same moment never corrupt it.
 5. On the first scan of a folder, existing files SHALL be added oldest first.
 
+### Requirement 7: Clean up old versions
+**User Story:** As an engineer, I want to remove old backups so the store does not grow forever.
+
+#### Acceptance Criteria
+1. THE Snapshot store settings group SHALL offer a day (default: 90 days ago) and a clean-up button.
+2. WHEN the user starts a clean-up, THE app SHALL show how many versions would be deleted and SHALL delete them only after the user confirms.
+3. THE clean-up SHALL delete the versions saved before the local start of the chosen day, except the newest version of every project, together with their snapshot files.
+4. THE revision numbers of the kept versions SHALL NOT change, also after the store is reopened; a new version SHALL get the highest revision of its project plus one.
+5. IF a snapshot file cannot be deleted, THEN THE app SHALL say how many, and the version SHALL no longer be listed.
+
 ### Requirement 3: Version notes
 **User Story:** As an engineer, I want to write down why a version was made.
 

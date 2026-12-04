@@ -17,6 +17,8 @@ export const IPC = {
   clearJlcCliPath: 'spice-rewind:clear-jlc-cli-path',
   recheckJlc: 'spice-rewind:recheck-jlc',
   backupJlcNow: 'spice-rewind:backup-jlc-now',
+  previewPrune: 'spice-rewind:preview-prune',
+  pruneSnapshots: 'spice-rewind:prune-snapshots',
   listVersions: 'spice-rewind:list-versions',
   getVersion: 'spice-rewind:get-version',
   processPair: 'spice-rewind:process-pair',

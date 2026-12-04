@@ -72,12 +72,12 @@ Timing note: if short on time, skip the **Changed nets only** tick and the first
 
 ### 2:20–2:45 — How it was built with Kiro  （如何用 Kiro 构建）
 
-**Screen:** Kiro file explorer: `.kiro/specs/spice-rewind/` (requirements.md → design.md → tasks.md), then `.kiro/steering/` (product.md, tech.md, structure.md), `.kiro/hooks/netlist-audit.json`, `.kiro/settings/mcp.json`. Then a terminal showing `npm.cmd test` output (402 tests, 56 files passing). ~4 s per item.
+**Screen:** Kiro file explorer: `.kiro/specs/spice-rewind/` (requirements.md → design.md → tasks.md), then `.kiro/steering/` (product.md, tech.md, structure.md), `.kiro/hooks/netlist-audit.json`, `.kiro/settings/mcp.json`. Then a terminal showing `npm.cmd test` output (417 tests, 59 files passing). ~4 s per item.
 
 **Narration (EN):**
-"I built it spec-first in Kiro. Requirements in EARS form, then a design with ten correctness properties, then tasks. Steering files fixed the pure-core architecture. A hook audits on save, an MCP server exposes the engine, and fast-check property tests verify the properties. 402 automated tests pass."
+"I built it spec-first in Kiro. Requirements in EARS form, then a design with ten correctness properties, then tasks. Steering files fixed the pure-core architecture. A hook audits on save, an MCP server exposes the engine, and fast-check property tests verify the properties. 417 automated tests pass."
 
-**中文：** 先写 EARS 需求，再写含 10 条正确性属性的设计，再拆任务；steering 固定“纯核心”架构；hook 保存即审计；MCP 暴露引擎；fast-check 属性测试验证；共 402 个自动化测试。
+**中文：** 先写 EARS 需求，再写含 10 条正确性属性的设计，再拆任务；steering 固定“纯核心”架构；hook 保存即审计；MCP 暴露引擎；fast-check 属性测试验证；共 417 个自动化测试。
 
 ### 2:45–3:00 — CLI one-liner, links, close  （命令行、链接、收尾）
 

@@ -199,7 +199,7 @@ function DesktopApp({ api }: { api: SpiceRewindApi }) {
       settingsGeneralExtra={<BackgroundSettings api={api} />}
       settingsExtra={
         <>
-          <StorageInfo dir={wb.storeDir} />
+          <StorageInfo dir={wb.storeDir} api={api} onPruned={wb.reload} />
           <KicadSettings api={api} />
           <JlcSettings api={api} />
           <AiSettings api={api} />

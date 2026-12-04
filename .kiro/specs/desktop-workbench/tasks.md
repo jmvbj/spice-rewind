@@ -19,6 +19,9 @@ Backfilled spec: these tasks were carried out before this document was written.
 - [x] 7. AI review: presets, encrypted keys, URL check, timeout, result download
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
 
+- [x] 8. Clean up old versions: `SnapshotStore.prunableBefore` / `pruneBefore`, IPC `previewPrune` / `pruneSnapshots`, settings control, `test/unit/prune.test.ts`
+  - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
+
 ## Notes
 - Design properties 1 to 3 are checked by the existing unit tests named in design.md.
 
@@ -27,7 +30,8 @@ Backfilled spec: these tasks were carried out before this document was written.
 {
   "waves": [
     { "id": 0, "tasks": ["1", "4", "5", "6", "7"] },
-    { "id": 1, "tasks": ["2", "3"] }
+    { "id": 1, "tasks": ["2", "3"] },
+    { "id": 2, "tasks": ["8"] }
   ]
 }
 ```

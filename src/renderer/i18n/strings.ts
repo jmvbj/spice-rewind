@@ -114,6 +114,14 @@ export const STRINGS = {
     general: "GENERAL",
     storage: "SNAPSHOT STORE",
     storageHint: "All watched folders save their versions here. Point the MCP server at this folder.",
+    pruneTitle: "Clean up old backups",
+    pruneHint: "Deletes the versions saved before the chosen day. The newest version of every project is always kept.",
+    pruneBefore: "Delete versions before",
+    pruneRun: "CLEAN UP",
+    pruneNone: "No version before this day can be deleted.",
+    pruneConfirm: "Delete {count} version(s) saved before {day}? This cannot be undone.",
+    pruneDone: "Deleted {count} version(s).",
+    pruneFailedFiles: "{count} file(s) could not be deleted; they are no longer listed and will be tried again later.",
   },
   ai: {
     settingsTitle: "AI REVIEW CONNECTION",
@@ -175,7 +183,7 @@ export const STRINGS = {
   },
   demo: {
     load: "LOAD DEMO SAMPLES",
-    caption: "RP2354A + AXP173 board — rev B removed R13 (4.7k pull-up on IO1/SCL)",
+    caption: "RP2354A + AXP173 board — rev B removed R13 (the 4.7k pull-up from +3.3V to IO1/SCL)",
     loadReannotated: "LOAD RE-ANNOTATED DEMO",
     reannotatedCaption:
       "rev C only re-numbered 12 parts — designator mode shows noise, topology mode shows 0 real changes",

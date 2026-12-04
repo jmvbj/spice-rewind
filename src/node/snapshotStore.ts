@@ -383,7 +383,8 @@ export class SnapshotStore {
     const known = new Set(this.projects.map((p) => p.id));
     const pending = this.index.filter((m) => !known.has(m.projectId));
     if (pending.length === 0) {
-      this.recomputeRevs();
+      // Keep stored revision numbers (gaps after a cleanup are expected); renumber only invalid or duplicate ones.
+      if (!this.revsValid()) this.recomputeRevs();
       return;
     }
     // Old project assignments that point at missing projects cannot be trusted; classify those again.
@@ -408,6 +409,16 @@ export class SnapshotStore {
     } catch (e) {
       this.warn('INDEX_REWRITE_FAILED', `Could not save the project assignment in ${this.dir}: ${errMsg(e)}`);
     }
+  }
+
+  /** True when every version has a positive revision number, unique and increasing with seq inside its project. */
+  private revsValid(): boolean {
+    const last = new Map<string, number>();
+    for (const m of [...this.index].sort((x, y) => x.seq - y.seq)) {
+      if (!Number.isInteger(m.rev) || m.rev <= 0 || m.rev <= (last.get(m.projectId) ?? 0)) return false;
+      last.set(m.projectId, m.rev);
+    }
+    return true;
   }
 
   private pruneEmptyProjects(): void {
@@ -530,7 +541,8 @@ export class SnapshotStore {
       componentCount: model.components.length,
       netCount: model.nets.length,
       projectId: project.id,
-      rev: this.index.filter((m) => m.projectId === project.id).length + 1,
+      // Highest revision + 1 (not the count): old versions may have been cleaned up.
+      rev: Math.max(0, ...this.index.filter((m) => m.projectId === project.id).map((m) => m.rev)) + 1,
       sourceDir: dirname(sourcePath),
     };
     const fileName = versionFileName(meta.seq, sourceName);
@@ -666,6 +678,46 @@ export class SnapshotStore {
     const info = this.getProject(newProject.id);
     if (!info) throw new Error(`Project ${newProject.id} has no versions`);
     return info;
+  }
+
+  /** Versions saved before `cutoffMs` that `pruneBefore` would remove (the newest version of each project is kept). */
+  prunableBefore(cutoffMs: number): SnapshotMeta[] {
+    const keep = new Set(this.latestPerProject().map((m) => m.seq));
+    return this.index.filter((m) => !keep.has(m.seq) && Date.parse(m.timestamp) < cutoffMs).map((m) => ({ ...m }));
+  }
+
+  /**
+   * Deletes the versions saved before `cutoffMs`, except the newest version of each project, so no project
+   * disappears and an unchanged design is still recognized. Revision numbers of the kept versions do not change.
+   * The index is written first; snapshot files that cannot be deleted are reported and removed on a later run.
+   */
+  pruneBefore(cutoffMs: number): Promise<{ removed: number; failedFiles: number }> {
+    return this.exclusive(async () => {
+      const victims = this.prunableBefore(cutoffMs);
+      if (victims.length === 0) return { removed: 0, failedFiles: 0 };
+      const gone = new Set(victims.map((m) => m.seq));
+      const savedIndex = this.index;
+      this.index = this.index.filter((m) => !gone.has(m.seq));
+      try {
+        await this.persist();
+      } catch (e) {
+        this.index = savedIndex;
+        throw new SnapshotWriteError(this.dir, e);
+      }
+      let failedFiles = 0;
+      for (const seq of gone) {
+        const fileName = this.fileNames.get(seq);
+        this.fileNames.delete(seq);
+        if (!fileName) continue;
+        try {
+          await rm(join(this.dir, fileName), { force: true });
+        } catch (e) {
+          failedFiles++;
+          console.error(`snapshotStore: cannot delete ${fileName}: ${errMsg(e)}`);
+        }
+      }
+      return { removed: victims.length, failedFiles };
+    });
   }
 
   /** Whether a file existed unchanged before `startedAtMs` (used by the watcher to detect the initial scan). */

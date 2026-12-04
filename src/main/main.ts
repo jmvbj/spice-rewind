@@ -167,6 +167,15 @@ function metaOf(s: Snapshot): SnapshotMeta {
   };
 }
 
+/** Local midnight at the start of a `YYYY-MM-DD` day, in milliseconds. */
+function dayStartMs(v: unknown): number {
+  const m = typeof v === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(v) : null;
+  if (!m) throw new Error('day must be a date like 2026-12-01');
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (Number.isNaN(d.getTime()) || d.getDate() !== Number(m[3])) throw new Error(`Not a valid date: ${v}`);
+  return d.getTime();
+}
+
 function asSeq(v: unknown, name: string): number {
   if (typeof v !== 'number' || !Number.isInteger(v) || v <= 0) throw new Error(`${name} must be a positive integer`);
   return v;
@@ -863,6 +872,8 @@ function registerIpc(): void {
     return (await ensureStore()).mergeProjects(fromId, intoId);
   });
   handle(IPC.splitVersion, async (seq: unknown) => (await ensureStore()).splitVersion(asSeq(seq, 'seq')));
+  handle(IPC.previewPrune, async (day: unknown) => ({ count: (await ensureStore()).prunableBefore(dayStartMs(day)).length }));
+  handle(IPC.pruneSnapshots, async (day: unknown) => (await ensureStore()).pruneBefore(dayStartMs(day)));
   handle(IPC.setVersionNote, async (seq: unknown, note: unknown) => {
     if (typeof note !== 'string') throw new Error('note must be a string');
     return (await ensureStore()).setNote(asSeq(seq, 'seq'), note);

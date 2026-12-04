@@ -49,7 +49,7 @@ All channels share one pure engine in `src/core/`.
 
 ### Web demo
 1. Open https://jmvbj.github.io/spice-rewind/.
-2. Click **LOAD DEMO SAMPLES** (RP2354A + AXP173 board; rev B removed R13, a 4.7k resistor between +3.3V and IO1). Look at the diff, the audit findings and the ASCII view.
+2. Click **LOAD DEMO SAMPLES** (RP2354A + AXP173 board; rev B removed R13, the 4.7k pull-up from +3.3V to IO1/SCL). Look at the diff, the audit findings and the ASCII view.
 3. Click **LOAD RE-ANNOTATED DEMO**, then switch the diff between `designator` and `topology` mode.
 
 ### Windows portable exe or zip

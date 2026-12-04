@@ -13,7 +13,10 @@
 > - 打包产物:`release/SPICE-Rewind-0.1.0-portable.exe` 与 `release/SPICE-Rewind-0.1.0-win-x64.zip`。
 > - 依赖安全:`package.json` 的 `overrides` 把 `tar` 固定到 `^8.1.2`、`minimatch` 到 `^11.0.8`,`npm audit` 为 0。
 > - 构建前用 `scripts/cleanDirs.mjs` 逐个文件清空 `dist/web`、`dist/main`:本机 Node 24.12 的 `fs.rmSync(dir, {recursive: true})` 在含中文的路径下静默不删除(Vite 的 `emptyOutDir` 也受影响)。
-> - 测试:56 个文件、402 个用例。
+> - 后台运行:可选开机自启(带 `--hidden` 参数隐藏启动)、托盘图标、关闭窗口收到托盘、单实例(再次启动会显示已有窗口)。嘉立创工程每天 23:59 固定备份一次(编辑器开着也备份,取最后保存的内容,无设置项)。多原理图工程每张原理图各存一条历史。规格 `.kiro/specs/background-backup/`。
+> - 快照库清理:设置 → 快照库 → 选日期 → 一键清理,删除该日期之前的版本,每个项目最新的一个版本始终保留,删除前弹窗确认。版本号不会因清理而重排。
+> - Windows CI:`.github/workflows/windows.yml` 在全新 Windows 虚拟机上跑测试、打包冒烟测试、全新安装 KiCad 后的查找与导出。
+> - 测试:59 个文件、417 个用例(本机)。
 
 ---
 

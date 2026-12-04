@@ -37,7 +37,7 @@ Built entirely in Kiro with a spec-driven workflow.
 - **Steering:** `product.md`, `tech.md` and `structure.md` fix the stack and a strict rule: `src/core/` is pure TypeScript with no Node, Electron or DOM imports, and every entry point returns a `Result` and never throws. All delivery channels depend on it, not the reverse.
 - **Hooks:** a `PostFileSave` hook on `.net`/`.enet` files runs the CLI tools and the MCP tools and summarizes the diff and audit findings.
 - **MCP:** `src/mcp/server.ts` exposes the engine to Kiro as `get_latest_spice`, `get_diff` and `run_audit`.
-- **Property-based testing:** fast-check tests, each tagged with its property and the requirements it validates, alongside unit tests. 402 automated tests in 56 files.
+- **Property-based testing:** fast-check tests, each tagged with its property and the requirements it validates, alongside unit tests. 417 automated tests in 59 files.
 - **Stack:** TypeScript, React + Vite, Electron (portable Windows exe, parsing and diffing in a worker thread), chokidar, `@modelcontextprotocol/sdk` with Zod, vitest, fast-check.
 
 ## Challenges we ran into
@@ -55,7 +55,7 @@ Built entirely in Kiro with a spec-driven workflow.
 - One engine, four channels, same results.
 - Parse + diff + audit of a ~4,500-line netlist measured at about 8 ms.
 - Automatic backups straight from KiCad and JLC EDA projects, found on any computer through the installers' registry entries.
-- 402 automated tests in 56 files, including property tests for the 10 design properties.
+- 417 automated tests in 59 files, including property tests for the 10 design properties.
 
 ## What we learned
 
@@ -85,7 +85,7 @@ We used Kiro for the whole project. **Spec-driven development:** EARS requiremen
 
 ## Testing instructions for judges
 
-**Web demo (no install, nothing uploaded):** open https://jmvbj.github.io/spice-rewind/ and click **LOAD DEMO SAMPLES**. You get the RP2354A + AXP173 board, rev A vs rev B: the diff shows `- R13` (a 4.7k resistor) and the nets it touched. Click **LOAD RE-ANNOTATED DEMO**, then toggle **DESIGNATOR** / **TOPOLOGY** to see re-annotation noise disappear. Use **Changed nets only**, **COPY AI PACK**, **DOWNLOAD AI PACK (.md)** and **EXPORT REPORT (.md)** to try the rest. The `EN | 中文` switch changes the language, and **Sound** toggles audio.
+**Web demo (no install, nothing uploaded):** open https://jmvbj.github.io/spice-rewind/ and click **LOAD DEMO SAMPLES**. You get the RP2354A + AXP173 board, rev A vs rev B: the diff shows `- R13` (the 4.7k pull-up from +3.3V to IO1/SCL) and the nets it touched. Click **LOAD RE-ANNOTATED DEMO**, then toggle **DESIGNATOR** / **TOPOLOGY** to see re-annotation noise disappear. Use **Changed nets only**, **COPY AI PACK**, **DOWNLOAD AI PACK (.md)** and **EXPORT REPORT (.md)** to try the rest. The `EN | 中文` switch changes the language, and **Sound** toggles audio.
 
 **Windows desktop app:** download the exe from the latest release and run it (portable, no install). If Windows SmartScreen warns (the build is unsigned), click **More info → Run anyway**. Click **ADD FOLDER…**, choose an empty folder, then copy `samples/versionA.net` into it and afterwards `samples/versionB.net`. A notification and beep announce the new version. If KiCad 7+ or JLC EDA Pro 4.1.70+ is installed, a folder with one of their projects is backed up without any export.
 

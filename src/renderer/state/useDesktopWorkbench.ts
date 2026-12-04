@@ -53,6 +53,8 @@ export interface DesktopWorkbench {
   backupKicad: () => Promise<KicadBackupResult[]>;
   /** Exports every JLC EDA project now; resolves with what happened to each one. */
   backupJlc: () => Promise<JlcBackupResult[]>;
+  /** Reloads versions and projects from the store (after a cleanup, for example). */
+  reload: () => Promise<void>;
 }
 
 const EMPTY_VIEW = (diffMode: DiffMode): WorkbenchView => ({
@@ -362,5 +364,6 @@ export function useDesktopWorkbench(api: SpiceRewindApi): DesktopWorkbench {
     setNote,
     backupKicad,
     backupJlc,
+    reload: refreshProjects,
   };
 }
