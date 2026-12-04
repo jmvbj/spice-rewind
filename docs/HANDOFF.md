@@ -17,6 +17,8 @@
 > - 快照库清理:设置 → 快照库 → 选日期 → 一键清理,删除该日期之前的版本,每个项目最新的一个版本始终保留,删除前弹窗确认。版本号不会因清理而重排。
 > - Windows CI:`.github/workflows/windows.yml` 在全新 Windows 虚拟机上跑测试、打包冒烟测试、全新安装 KiCad 后的查找与导出。
 > - 测试:59 个文件、417 个用例(本机)。
+> - **已发布(2026-12-04)**:仓库 `jmvbj/spice-rewind` 已公开(MIT);网页版 https://jmvbj.github.io/spice-rewind/ 已由 Pages 工作流部署并实测可用;Release `v0.1.0`(标签指向 `02653cd`)含便携版 exe、zip(内含 `sample-netlists/`)和 `sample-netlists.zip`。规格 `.kiro/specs/submission-release/`。
+> - **提交前仍需用户完成**:录制 3 分钟内的演示视频并公开上传;在 Devpost 填写表单(文字取自 `docs/devpost.md`)。截止:太平洋时间 2026-12-04 14:00(北京时间 12-05 06:00)。
 
 ---
 
