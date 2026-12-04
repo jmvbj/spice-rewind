@@ -52,8 +52,8 @@ Out of scope: the adapters (see `kicad-adapter` and `jlceda-adapter`), the web d
 
 #### Acceptance Criteria
 1. THE settings SHALL be opened with an icon-only gear button next to the window buttons.
-2. THE settings SHALL be grouped into collapsible blocks: General (open by default), Appearance, Background (see `background-backup`), Snapshot store, KiCad, JLC EDA, AI review connection. The web demo SHALL show only General.
-3. General SHALL hold reduced effects, sound and language; they SHALL be saved in `settings.json`, and invalid values SHALL fall back to defaults.
+2. THE settings SHALL be grouped into collapsible blocks: General (open by default), Appearance, Snapshot store, KiCad, JLC EDA, AI review connection. The web demo SHALL show only General.
+3. General SHALL hold reduced effects, sound, language and, on the desktop, start at login and keep running in the tray (see `background-backup`); they SHALL be saved in `settings.json`, and invalid values SHALL fall back to defaults.
 4. WHEN the user presses Escape, THE dialog SHALL close.
 
 ### Requirement 5: Colour theme

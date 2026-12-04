@@ -10,16 +10,16 @@ Main-process features (tray, login item, daily timer, single instance) plus two 
 - `src/node/dailySchedule.ts`: pure time helpers (`localDayKey`, `isDailyDue`), the fixed time 23:59.
 - `src/node/jlcCli.ts`: `exportJlcNetlist(cli, file, { allowOpenEditor })` returns `JlcNetlist[]`.
 - `src/node/jlcProject.ts`: `scheduledSnapshot()`; the sink is called once per schematic.
-- Renderer: `panes/BackgroundSettings.tsx`, a settings group.
+- Renderer: `panes/BackgroundSettings.tsx`, two toggles placed at the end of the General group (`generalExtra` of `SettingsDialog`).
 
 ## Components and Interfaces
-- `DesktopSettings` gains `openAtLogin` (default false; read from Windows on every `getSettings`), `closeToTray` (default true), `jlcDailyBackup` (default true).
+- `DesktopSettings` gains `openAtLogin` (default false; read from Windows on every `getSettings`) and `closeToTray` (default true). The daily backup has no setting.
 - Login item target: `process.env.PORTABLE_EXECUTABLE_FILE` when set (portable build), else `process.execPath`; argument `--hidden`. Only in the packaged app.
 - `JlcNetlist = { schematic: string; text: string }`.
 - `ExportFn(projectFile, { allowOpenEditor })`.
 
 ## Data Models
-`settings.json`: the three new booleans. No change to the snapshot store.
+`settings.json`: the two new booleans. No change to the snapshot store.
 
 ## Correctness Properties
 

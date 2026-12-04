@@ -557,11 +557,11 @@ function onWindowClose(e: Electron.Event): void {
   }
 }
 
-/** Exports every JLC EDA project once a day at 23:59, even while the editor is open. */
+/** Exports every JLC EDA project once a day at 23:59, even while the editor is open (always on). */
 function startDailyTimer(): void {
   dailyTimer = setInterval(() => {
     const now = new Date();
-    if (!settings.jlcDailyBackup || !isDailyDue(now, lastDailyDay)) return;
+    if (!isDailyDue(now, lastDailyDay)) return;
     lastDailyDay = localDayKey(now);
     const list = [...jlcWatchers.values()].flat();
     if (list.length > 0) console.log(`[main] daily JLC EDA backup of ${list.length} project(s)`);

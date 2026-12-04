@@ -61,8 +61,6 @@ export interface DesktopSettings {
   openAtLogin: boolean;
   /** Closing the window hides it to the tray and keeps watching. Default true. */
   closeToTray: boolean;
-  /** Back up every JLC EDA project at 23:59 each day, even while the editor is open. Default true. */
-  jlcDailyBackup: boolean;
 }
 
 /** AI connection as seen by the renderer. The API key itself never crosses the IPC boundary. */

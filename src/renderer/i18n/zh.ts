@@ -39,16 +39,13 @@ export const ZH: Strings = {
     },
   },
   background: {
-    title: "后台运行",
     openAtLogin: "开机时自动启动（在后台运行）",
     closeToTray: "关闭窗口时收到托盘，继续运行",
-    jlcDaily: "每天 23:59 备份嘉立创 EDA 工程，编辑器开着也备份",
-    jlcDailyHint: "定时备份使用工程最后一次保存的内容，编辑器里还没保存的改动不会包含在内。23:59 时软件需要在运行。",
     packagedOnly: "开机自启只在打包后的软件里可用。",
   },
   jlc: {
     title: "嘉立创 EDA",
-    hint: "要自动备份被监控文件夹里的嘉立创 EDA 工程，需要安装嘉立创 EDA 专业版客户端（4.1.70 或更新版本）。",
+    hint: "被监控文件夹里的嘉立创 EDA 工程会自动备份，每天 23:59 还会备份一次（编辑器开着也备份，取最后保存的内容）。需要安装嘉立创 EDA 专业版客户端（4.1.70 或更新版本）。",
     found: "嘉立创 EDA 专业版 {version}",
     foundAt: "位置：{path}（{how}）",
     how: { setting: "你手动选择的", path: "在系统路径里", registry: "通过安装信息找到的", folder: "在安装目录里找到的" },

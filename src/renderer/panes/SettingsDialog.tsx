@@ -10,11 +10,13 @@ export interface SettingsDialogProps {
   theme?: { value: Theme; onChange: (t: Theme) => void };
   /** Desktop only. */
   sound?: { value: boolean; onChange: (v: boolean) => void };
+  /** Desktop only: extra toggles at the end of the General group. */
+  generalExtra?: ReactNode;
   /** Extra sections (desktop: AI connection). */
   children?: ReactNode;
 }
 
-export function SettingsDialog({ onClose, reduced, theme, sound, children }: SettingsDialogProps) {
+export function SettingsDialog({ onClose, reduced, theme, sound, generalExtra, children }: SettingsDialogProps) {
   const S = useStrings();
   const [lowContrast, setLowContrast] = useState(false);
   /** Applies a color pair only when the text stays readable. */
@@ -51,6 +53,7 @@ export function SettingsDialog({ onClose, reduced, theme, sound, children }: Set
         <div>
           {S.language}: <LanguageToggle />
         </div>
+          {generalExtra}
         </SettingsGroup>
         {theme ? (
           <SettingsGroup title={S.theme.title}>

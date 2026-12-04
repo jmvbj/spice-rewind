@@ -233,6 +233,8 @@ body {
 .parse-error { margin: 6px 0; color: var(--sev-error); overflow-wrap: anywhere; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; border-style: dashed; }
 .btn:disabled:hover { background: transparent; color: var(--fg); }
+/* Language switch: the current language is filled, the other one is a normal button. */
+.lang-toggle .btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); cursor: default; }
 .pack-bar {
   position: sticky;
   top: 0;

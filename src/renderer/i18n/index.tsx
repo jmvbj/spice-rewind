@@ -146,11 +146,11 @@ export function LanguageToggle() {
   const { lang, setLang, S } = useI18n();
   return (
     <span className="toggle lang-toggle" role="group" aria-label={S.language}>
-      <button type="button" className="btn" aria-pressed={lang === "en"} disabled={lang === "en"} onClick={() => setLang("en")}>
+      <button type="button" className="btn" aria-pressed={lang === "en"} onClick={() => setLang("en")}>
         EN
       </button>
-      {" | "}
-      <button type="button" className="btn" aria-pressed={lang === "zh"} disabled={lang === "zh"} onClick={() => setLang("zh")}>
+      {" "}
+      <button type="button" className="btn" aria-pressed={lang === "zh"} onClick={() => setLang("zh")}>
         中文
       </button>
     </span>

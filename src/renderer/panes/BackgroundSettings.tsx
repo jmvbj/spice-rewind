@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useStrings } from "../i18n";
-import { SettingsGroup } from "./SettingsGroup";
 import type { DesktopSettings, SpiceRewindApi } from "../../main/bridge";
 
-type BackgroundKey = "openAtLogin" | "closeToTray" | "jlcDailyBackup";
+type BackgroundKey = "openAtLogin" | "closeToTray";
 
-/** Desktop settings group: start at login, keep running in the tray, daily JLC EDA backup. */
+/** Desktop toggles shown in the General group: start at login and keep running in the tray. */
 export function BackgroundSettings({ api }: { api: SpiceRewindApi }) {
   const S = useStrings();
   const [s, setS] = useState<DesktopSettings | null>(null);
@@ -51,16 +50,14 @@ export function BackgroundSettings({ api }: { api: SpiceRewindApi }) {
   );
 
   return (
-    <SettingsGroup title={S.background.title}>
+    <>
       <div>{toggle("openAtLogin", S.background.openAtLogin)}</div>
       <div>{toggle("closeToTray", S.background.closeToTray)}</div>
-      <div>{toggle("jlcDailyBackup", S.background.jlcDaily)}</div>
-      <p className="dim">{S.background.jlcDailyHint}</p>
       {failure ? (
         <p className="parse-error" role="alert">
           {failure}
         </p>
       ) : null}
-    </SettingsGroup>
+    </>
   );
 }

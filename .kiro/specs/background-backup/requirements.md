@@ -16,7 +16,7 @@ Backups only happen while SPICE Rewind runs, and JLC EDA projects were only back
 **User Story:** As an engineer, I want backups without remembering to start the app.
 
 #### Acceptance Criteria
-1. THE settings SHALL offer "start at login", off by default.
+1. THE General settings group SHALL offer "start at login", off by default.
 2. WHEN it is switched on, THE app SHALL register a Login_Item for the current user (no administrator rights) that starts the exe itself (for the portable build: the portable exe, not its temporary unpack folder) with the argument `--hidden`.
 3. WHEN the app is started with `--hidden`, THE app SHALL start watching without showing its window.
 4. THE setting SHALL show the state of the Login_Item as Windows reports it.
@@ -26,7 +26,7 @@ Backups only happen while SPICE Rewind runs, and JLC EDA projects were only back
 
 #### Acceptance Criteria
 1. THE app SHALL show a Tray icon; a click SHALL show the window; its menu SHALL offer "show window" and "quit" in the UI language.
-2. THE settings SHALL offer "keep running in the tray when the window is closed", on by default. WHEN it is on, closing the window SHALL hide it and keep watching; the first time this happens in a session, THE app SHALL say so in a notification.
+2. THE General settings group SHALL offer "keep running in the tray when the window is closed", on by default. WHEN it is on, closing the window SHALL hide it and keep watching; the first time this happens in a session, THE app SHALL say so in a notification.
 3. Only "quit" in the Tray menu (or closing with the option off) SHALL end the app, after the watchers have been stopped.
 4. A second start of the app SHALL show the window of the running instance instead of starting a second instance.
 
@@ -34,7 +34,7 @@ Backups only happen while SPICE Rewind runs, and JLC EDA projects were only back
 **User Story:** As an engineer who keeps JLC EDA open all day, I want at least one backup per day.
 
 #### Acceptance Criteria
-1. THE settings SHALL offer "back up JLC EDA projects every day at 23:59, even while the editor is open", on by default.
+1. THE Daily_Backup SHALL always be on; there is no setting for it. The JLC EDA settings text SHALL mention it.
 2. WHEN the local time reaches 23:59 and the Daily_Backup has not run that day, THE app SHALL export every followed JLC EDA project once.
 3. THE Daily_Backup SHALL work on a temporary copy of the saved project file in its own hidden editor window, SHALL NOT touch the user's windows, and SHALL NOT stop the client when the client was already running.
 4. Changes not yet saved in the editor are not part of the backup.

@@ -1,0 +1,72 @@
+name: Windows checks
+
+# Runs the tests and a packaged-app smoke test on a clean Windows machine, then checks that a fresh KiCad
+# install is found and used. Proves that nothing depends on the developer's own computer.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  package-smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:desktop
+      - name: Run the packaged app from a clean folder and wait for a snapshot
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $zip = Get-ChildItem release -Filter '*-win-x64.zip' | Select-Object -First 1
+          Expand-Archive -Path $zip.FullName -DestinationPath C:\sr-app
+          New-Item -ItemType Directory C:\sr-data, C:\sr-watch | Out-Null
+          Copy-Item samples\versionA.net C:\sr-watch\
+          [IO.File]::WriteAllText('C:\sr-data\settings.json', '{"folders":["C:\\sr-watch"]}', (New-Object Text.UTF8Encoding($false)))
+          $p = Start-Process 'C:\sr-app\SPICE Rewind.exe' -ArgumentList '--user-data-dir=C:\sr-data' -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep 2
+            if (Test-Path 'C:\sr-data\snapshots\0001-versionA.net.json') { $ok = $true; break }
+          }
+          Get-ChildItem C:\sr-data -Recurse -File -Include *.json | Select-Object FullName, Length | Format-Table -AutoSize | Out-String | Write-Host
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Get-Process | Where-Object { $_.Path -like 'C:\sr-app\*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { throw 'The packaged app did not create a snapshot within 120 s' }
+
+  kicad-fresh-install:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - name: Install KiCad
+        run: choco install kicad -y --no-progress
+      - name: Find and use the fresh KiCad install
+        run: npx vitest run test/unit/kicadFreshInstall.test.ts test/unit/kicadCli.test.ts
+        env:
+          SR_EXPECT_KICAD: "1"

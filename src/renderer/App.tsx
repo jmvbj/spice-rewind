@@ -38,12 +38,14 @@ interface ShellProps {
   showLinks?: boolean;
   /** Extra sections rendered inside the settings dialog (desktop: AI connection). */
   settingsExtra?: ReactNode;
+  /** Desktop only: extra toggles at the end of the General group. */
+  settingsGeneralExtra?: ReactNode;
 }
 
 const REPO_URL = "https://github.com/jmvbj/spice-rewind";
 const RELEASES_URL = "https://github.com/jmvbj/spice-rewind/releases/latest";
 
-function Shell({ children, sound, reduced: reducedProp, notice, showLinks, settingsExtra }: ShellProps) {
+function Shell({ children, sound, reduced: reducedProp, notice, showLinks, settingsExtra, settingsGeneralExtra }: ShellProps) {
   const S = useStrings();
   const [localReduced, setLocalReduced] = useState(false);
   const reduced = reducedProp ? reducedProp.value : localReduced;
@@ -100,6 +102,7 @@ function Shell({ children, sound, reduced: reducedProp, notice, showLinks, setti
           reduced={{ value: reduced, onChange: setReduced }}
           theme={desktop ? { value: theme, onChange: changeTheme } : undefined}
           sound={sound}
+          generalExtra={settingsGeneralExtra}
         >
           {settingsExtra}
         </SettingsDialog>
@@ -193,9 +196,9 @@ function DesktopApp({ api }: { api: SpiceRewindApi }) {
     <Shell
       sound={{ value: sound, onChange: changeSound }}
       reduced={{ value: reduced, onChange: changeReduced }}
+      settingsGeneralExtra={<BackgroundSettings api={api} />}
       settingsExtra={
         <>
-          <BackgroundSettings api={api} />
           <StorageInfo dir={wb.storeDir} />
           <KicadSettings api={api} />
           <JlcSettings api={api} />
