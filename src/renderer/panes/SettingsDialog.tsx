@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { LanguageToggle, useStrings } from "../i18n";
+import { SettingsGroup } from "./SettingsGroup";
 import { DEFAULT_THEME, hasEnoughContrast, makeTheme, THEME_PRESETS, type Theme } from "../theme";
 
 export interface SettingsDialogProps {
@@ -36,7 +37,7 @@ export function SettingsDialog({ onClose, reduced, theme, sound, children }: Set
     <div className="pack-modal" role="dialog" aria-modal="true" aria-label={S.settings.title}>
       <div className="pack-modal-box settings-box">
         <h2 className="section-title">{S.settings.title}</h2>
-        <h3 className="section-title">{S.settings.general}</h3>
+        <SettingsGroup title={S.settings.general} defaultOpen>
         <label className="toggle">
           <input type="checkbox" checked={reduced.value} onChange={(e) => reduced.onChange(e.target.checked)} />{" "}
           {S.reducedEffects}
@@ -50,9 +51,9 @@ export function SettingsDialog({ onClose, reduced, theme, sound, children }: Set
         <div>
           {S.language}: <LanguageToggle />
         </div>
+        </SettingsGroup>
         {theme ? (
-          <>
-          <h3 className="section-title">{S.theme.title}</h3>
+          <SettingsGroup title={S.theme.title}>
           <p className="dim">{S.theme.hint}</p>
           <div className="actions" role="group" aria-label={S.theme.title}>
             {THEME_PRESETS.map((p) => (
@@ -94,7 +95,7 @@ export function SettingsDialog({ onClose, reduced, theme, sound, children }: Set
               {S.theme.lowContrast}
             </p>
           ) : null}
-          </>
+          </SettingsGroup>
         ) : null}
         {children}
         <div className="actions">

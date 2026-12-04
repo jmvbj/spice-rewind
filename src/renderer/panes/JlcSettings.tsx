@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useStrings } from "../i18n";
+import { SettingsGroup } from "./SettingsGroup";
 import { kicadErrorText } from "../state/kicadText";
 import type { IpcResult, JlcStatus, SpiceRewindApi } from "../../main/bridge";
 
@@ -30,8 +31,7 @@ export function JlcSettings({ api }: { api: SpiceRewindApi }) {
   }, [api, run]);
 
   return (
-    <section>
-      <h3 className="section-title">{S.jlc.title}</h3>
+    <SettingsGroup title={S.jlc.title}>
       <p className="dim">{S.jlc.hint}</p>
       {status?.cli ? (
         <>
@@ -64,6 +64,6 @@ export function JlcSettings({ api }: { api: SpiceRewindApi }) {
           {S.jlc.recheck}
         </button>
       </div>
-    </section>
+    </SettingsGroup>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AI_PRESETS, CUSTOM_PROVIDER, findPreset } from "../../core/aiPresets";
 import { useStrings } from "../i18n";
+import { SettingsGroup } from "./SettingsGroup";
 import type { AiConfigView, SpiceRewindApi } from "../../main/bridge";
 
 /** Desktop settings section: provider preset, model name and API key (the key is write-only here). */
@@ -73,8 +74,7 @@ export function AiSettings({ api }: { api: SpiceRewindApi }) {
   const isCustom = view?.provider === CUSTOM_PROVIDER;
 
   return (
-    <section>
-      <h3 className="section-title">{S.ai.settingsTitle}</h3>
+    <SettingsGroup title={S.ai.settingsTitle}>
       <p className="dim">{S.ai.hint}</p>
       <label className="field">
         {S.ai.provider}
@@ -128,6 +128,6 @@ export function AiSettings({ api }: { api: SpiceRewindApi }) {
           </p>
         )}
       </div>
-    </section>
+    </SettingsGroup>
   );
 }

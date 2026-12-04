@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useStrings } from "../i18n";
+import { SettingsGroup } from "./SettingsGroup";
 import { kicadErrorText } from "../state/kicadText";
 import type { IpcResult, KicadStatus, SpiceRewindApi } from "../../main/bridge";
 
@@ -30,8 +31,7 @@ export function KicadSettings({ api }: { api: SpiceRewindApi }) {
   }, [api, run]);
 
   return (
-    <section>
-      <h3 className="section-title">{S.kicad.title}</h3>
+    <SettingsGroup title={S.kicad.title}>
       <p className="dim">{S.kicad.hint}</p>
       {status?.cli ? (
         <>
@@ -64,6 +64,6 @@ export function KicadSettings({ api }: { api: SpiceRewindApi }) {
           {S.kicad.recheck}
         </button>
       </div>
-    </section>
+    </SettingsGroup>
   );
 }

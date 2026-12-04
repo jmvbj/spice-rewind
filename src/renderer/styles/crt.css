@@ -324,6 +324,14 @@ body {
 .settings-box { width: min(560px, 92vw); overflow: auto; }
 .settings-box .field { display: flex; flex-direction: column; gap: 4px; }
 .settings-box .field select, .settings-box .field input { font: inherit; color: var(--fg); background: #000; border: 1px solid var(--border); padding: 4px 6px; }
+.settings-group { margin: 8px 0; border: 1px solid var(--border); }
+.settings-summary { cursor: pointer; padding: 6px 8px; font-size: 12px; letter-spacing: 0.12em; color: var(--fg); list-style: none; user-select: none; }
+.settings-summary::-webkit-details-marker { display: none; }
+.settings-summary::before { content: "\25B8"; display: inline-block; width: 1.2em; }
+.settings-group[open] > .settings-summary::before { content: "\25BE"; }
+.settings-group[open] > .settings-summary { border-bottom: 1px dashed var(--border); }
+.settings-summary:hover, .settings-summary:focus-visible { background: rgba(255, 255, 255, 0.06); }
+.settings-group-body { padding: 8px 10px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border: 2px solid; vertical-align: middle; }
 .settings-box input[type="color"] { width: 36px; height: 22px; padding: 0; border: 1px solid var(--border); background: transparent; vertical-align: middle; }
 .vt-projects { list-style: none; margin: 0; padding: 0; }
