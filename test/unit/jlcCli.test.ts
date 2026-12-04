@@ -171,7 +171,7 @@ function fakeClient(opts: { connected?: boolean; users?: boolean; netlist?: unkn
         return envelope({ sessionId: `s${sessions}`, headless: true });
       case 'invoke':
         if (opts.invokeError) return { code: 1, stdout: '', stderr: `EXECUTION_ERROR: ${opts.invokeError}`, timedOut: false };
-        return envelope(opts.netlist ?? 'PROTEL NETLIST 2.0\r\n[\r\nDESIGNATOR\r\nR1\r\n]\r\n');
+        return envelope(opts.netlist ?? [{ schematic: 'Schematic1', text: 'PROTEL NETLIST 2.0\r\n[\r\nDESIGNATOR\r\nR1\r\n]\r\n' }]);
       case 'session':
         return args[1] === 'list' ? envelope(opts.users ? [{ origin: 'user' }] : [{ origin: 'cli' }]) : envelope({ status: 'closed' });
       case 'stop':
@@ -199,7 +199,7 @@ describe('exportJlcNetlist', () => {
   it('opens a hidden copy, runs the fixed script, closes the session, stops the client and removes the copy', async () => {
     const c = fakeClient();
     const r = await exportJlcNetlist('lceda-pro.exe', project, { run: c.run, tempRoot: dir });
-    expect(r).toEqual({ ok: true, value: 'PROTEL NETLIST 2.0\r\n[\r\nDESIGNATOR\r\nR1\r\n]\r\n' });
+    expect(r).toEqual({ ok: true, value: [{ schematic: 'Schematic1', text: 'PROTEL NETLIST 2.0\r\n[\r\nDESIGNATOR\r\nR1\r\n]\r\n' }] });
     expect(c.calls.map((a) => a[0] + (a[0] === 'session' ? ` ${a[1]}` : ''))).toEqual(['doctor', 'open', 'invoke', 'session close', 'session list', 'stop']);
     const open = c.calls[1] ?? [];
     expect(open).toContain('--headless');
@@ -260,7 +260,7 @@ describe('exportJlcNetlist', () => {
   });
 
   it('rejects output that is not a Protel netlist', async () => {
-    for (const netlist of ['', 'hello', 42]) {
+    for (const netlist of ['', 'hello', 42, [], [{ schematic: 'S', text: 'hello' }]]) {
       const r = await exportJlcNetlist('x', project, { run: fakeClient({ netlist }).run, tempRoot: dir });
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.error.code).toBe('EMPTY_OUTPUT');
@@ -308,6 +308,21 @@ describe('exportJlcNetlist', () => {
     expect(max).toBe(1);
   });
 
+  it('returns one netlist per schematic, in order', async () => {
+    const two = [{ schematic: 'Main', text: 'PROTEL NETLIST 2.0\r\n[\r\nDESIGNATOR\r\nR1\r\n]\r\n' }, { schematic: 'Power', text: 'PROTEL NETLIST 2.0\r\n[\r\nDESIGNATOR\r\nR1\r\n]\r\n' }];
+    const r = await exportJlcNetlist('x', project, { run: fakeClient({ netlist: two }).run, tempRoot: dir });
+    expect(r.ok && r.value.map((n) => n.schematic)).toEqual(['Main', 'Power']);
+  });
+
+  it('exports while the editor is open when allowed, and then never stops the client', async () => {
+    const c = fakeClient({ connected: true });
+    const r = await exportJlcNetlist('x', project, { run: c.run, tempRoot: dir, allowOpenEditor: true });
+    expect(r.ok).toBe(true);
+    expect(c.calls.map((a) => a[0])).toContain('invoke');
+    expect(c.calls.some((a) => a[0] === 'stop')).toBe(false);
+    expect(await leftovers()).toEqual([]);
+  });
+
   it('keeps the script free of user data', () => {
     expect(EXPORT_SCRIPT).toContain("getNetlistFile('netlist', 'Protel2')");
     expect(EXPORT_SCRIPT).not.toMatch(/\$\{|[A-Z]:\\/);
@@ -333,8 +348,9 @@ describe('real JLC EDA client', async () => {
     expect(first.ok, JSON.stringify(first).slice(0, 600)).toBe(true);
     if (!first.ok) return;
     const second = await exportJlcNetlist(cli, candidates[0] ?? '');
-    expect(second.ok ? second.value : JSON.stringify(second)).toBe(first.value);
-    const model = parseNetlist(first.value, 'project.eprj2');
+    expect(second.ok ? second.value : JSON.stringify(second)).toEqual(first.value);
+    expect(first.value.length).toBeGreaterThan(0);
+    const model = parseNetlist(first.value[0]?.text ?? '', 'project.eprj2');
     expect(model.ok).toBe(true);
     if (model.ok) {
       expect(model.value.format).toBe('protel');

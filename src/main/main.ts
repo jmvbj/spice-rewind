@@ -1,5 +1,5 @@
 // Electron main process: window, IPC, folder watchers, snapshot store, worker thread, graceful quit.
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, safeStorage } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, safeStorage, Tray } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
 import { readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
@@ -49,6 +49,7 @@ import { KicadProjectWatcher } from '../node/kicadProject';
 import type { ExportFn, KicadProjectInfo } from '../node/kicadProject';
 import { checkJlcCli, exportJlcNetlist, findJlcCli } from '../node/jlcCli';
 import { registryInstallDirs } from '../node/installLocations';
+import { isDailyDue, localDayKey } from '../node/dailySchedule';
 import type { FoundJlcCli, JlcCliInfo, JlcResult } from '../node/jlcCli';
 import { JlcProjectWatcher, findJlcProjects } from '../node/jlcProject';
 import type { ExportFn as JlcExportFn, JlcProjectInfo } from '../node/jlcProject';
@@ -97,6 +98,19 @@ const keyCipher: KeyCipher = {
   },
 };
 let cleanedUp = false;
+/** True once the user really wants to quit (tray menu, or closing with "keep running in the tray" off). */
+let quitting = false;
+let tray: Tray | null = null;
+/** The "still running in the tray" notification is shown once per session. */
+let trayHintShown = false;
+let dailyTimer: NodeJS.Timeout | null = null;
+/** Local day of the last daily JLC EDA backup. */
+let lastDailyDay: string | null = null;
+/** Started by the Windows login item: watch without showing the window. */
+const START_HIDDEN = process.argv.includes('--hidden');
+/** Only one instance may watch and write the store; a second start shows the first one's window. */
+const primaryInstance = app.requestSingleInstanceLock();
+if (!primaryInstance) app.quit();
 let cleanupPromise: Promise<void> | null = null;
 
 function errMsg(e: unknown): string {
@@ -379,10 +393,10 @@ async function resolveJlcCli(force = false): Promise<JlcResult<JlcCliInfo & { so
 }
 
 /** Exports one project through the JLC EDA client; a failure to start it makes the next export look for the program again. */
-const exportForJlc: JlcExportFn = async (projectFile) => {
+const exportForJlc: JlcExportFn = async (projectFile, request) => {
   const cli = await resolveJlcCli();
   if (!cli.ok) return cli;
-  const r = await exportJlcNetlist(cli.value.path, projectFile);
+  const r = await exportJlcNetlist(cli.value.path, projectFile, { allowOpenEditor: request?.allowOpenEditor === true });
   if (!r.ok && (r.error.code === 'NOT_FOUND' || r.error.code === 'NOT_EXECUTABLE')) jlcCli = null;
   return r;
 };
@@ -465,6 +479,97 @@ async function chooseJlcCli(): Promise<JlcStatus> {
   jlcCliError = null;
   await resolveJlcCli(true);
   return jlcStatus();
+}
+
+// ---- background: tray, start at login, daily backup -------------------------------------------------------
+
+/** What the Windows login item starts: the portable exe itself (not its temporary unpack folder), hidden. */
+function loginItemTarget(): { path: string; args: string[] } {
+  const portable = process.env.PORTABLE_EXECUTABLE_FILE;
+  return { path: portable && portable.trim() !== '' ? portable : process.execPath, args: ['--hidden'] };
+}
+
+/** Whether Windows starts the app at login (always false in the unpackaged app). */
+function readOpenAtLogin(): boolean {
+  if (!app.isPackaged) return false;
+  try {
+    const t = loginItemTarget();
+    return app.getLoginItemSettings({ path: t.path, args: t.args }).openAtLogin;
+  } catch (e) {
+    console.error('[main] cannot read the login item:', e);
+    return false;
+  }
+}
+
+function applyOpenAtLogin(on: boolean): void {
+  if (!app.isPackaged) throw new Error('Start at login is only available in the packaged app');
+  const t = loginItemTarget();
+  app.setLoginItemSettings({ openAtLogin: on, path: t.path, args: t.args });
+}
+
+function trayTexts(): { show: string; quit: string; hintTitle: string; hintBody: string } {
+  return settings.language === 'zh'
+    ? { show: '\u663e\u793a\u7a97\u53e3', quit: '\u9000\u51fa', hintTitle: 'SPICE Rewind \u4ecd\u5728\u8fd0\u884c', hintBody: '\u7a97\u53e3\u5df2\u6536\u5230\u6258\u76d8\uff0c\u76d1\u89c6\u548c\u5907\u4efd\u7ee7\u7eed\u8fdb\u884c\u3002\u53f3\u952e\u6258\u76d8\u56fe\u6807\u53ef\u4ee5\u9000\u51fa\u3002' }
+    : { show: 'Show window', quit: 'Quit', hintTitle: 'SPICE Rewind is still running', hintBody: 'The window is in the tray; watching and backups go on. Right-click the tray icon to quit.' };
+}
+
+function updateTrayMenu(): void {
+  if (!tray) return;
+  const x = trayTexts();
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: x.show, click: () => focusWindow() },
+      { type: 'separator' },
+      {
+        label: x.quit,
+        click: () => {
+          quitting = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+}
+
+function createTray(): void {
+  try {
+    const icon = nativeImage.createFromPath(WINDOW_ICON);
+    tray = new Tray(icon.isEmpty() ? icon : icon.resize({ width: 16, height: 16 }));
+    tray.setToolTip('SPICE Rewind');
+    tray.on('click', () => focusWindow());
+    updateTrayMenu();
+  } catch (e) {
+    // Without a tray icon the window must not hide on close, or the app could not be reached any more.
+    console.error('[main] cannot create the tray icon:', e);
+    tray = null;
+  }
+}
+
+/** Hides the window instead of closing it while "keep running in the tray" is on. */
+function onWindowClose(e: Electron.Event): void {
+  if (quitting || !settings.closeToTray || !tray || !win) return;
+  e.preventDefault();
+  win.hide();
+  if (!trayHintShown) {
+    trayHintShown = true;
+    const x = trayTexts();
+    showSystemNotification({ title: x.hintTitle, body: x.hintBody }, focusWindow, () => undefined);
+  }
+}
+
+/** Exports every JLC EDA project once a day at 23:59, even while the editor is open. */
+function startDailyTimer(): void {
+  dailyTimer = setInterval(() => {
+    const now = new Date();
+    if (!settings.jlcDailyBackup || !isDailyDue(now, lastDailyDay)) return;
+    lastDailyDay = localDayKey(now);
+    const list = [...jlcWatchers.values()].flat();
+    if (list.length > 0) console.log(`[main] daily JLC EDA backup of ${list.length} project(s)`);
+    for (const w of list) {
+      w.scheduledSnapshot().catch((e: unknown) => console.error(`[main] daily backup of ${w.name} failed:`, e));
+    }
+  }, 20_000);
+  dailyTimer.unref?.();
 }
 
 function watchState(s: SnapshotStore, extra: Warning[] = []): WatchState {
@@ -731,11 +836,15 @@ function registerIpc(): void {
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
     return r.canceled ? null : (r.filePaths[0] ?? null);
   });
-  handle(IPC.getSettings, async () => ({ ...settings }));
+  handle(IPC.getSettings, async () => ({ ...settings, openAtLogin: readOpenAtLogin() }));
   handle(IPC.setSettings, async (patch: unknown) => {
-    settings = sanitizeSettings({ ...settings, ...(typeof patch === 'object' && patch !== null ? patch : {}) }, settings);
+    const next = sanitizeSettings({ ...settings, ...(typeof patch === 'object' && patch !== null ? patch : {}) }, settings);
+    // The login item lives in Windows: apply it first, so a failure leaves the saved settings unchanged.
+    if (next.openAtLogin !== readOpenAtLogin()) applyOpenAtLogin(next.openAtLogin);
+    settings = next;
     await saveSettings(settingsFile, settings);
-    return { ...settings };
+    updateTrayMenu();
+    return { ...settings, openAtLogin: readOpenAtLogin() };
   });
   handle(IPC.addFolder, addFolder);
   handle(IPC.removeFolder, removeFolder);
@@ -783,7 +892,10 @@ function createWindow(): void {
       webSecurity: true,
     },
   });
-  win.once('ready-to-show', () => win?.show());
+  win.once('ready-to-show', () => {
+    if (!START_HIDDEN) win?.show();
+  });
+  win.on('close', onWindowClose);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   // Minimal role-based context menu: only for editable fields or selected text (the application menu is removed).
@@ -823,6 +935,10 @@ function createWindow(): void {
 function cleanup(): Promise<void> {
   if (!cleanupPromise) {
     cleanupPromise = (async () => {
+      if (dailyTimer) clearInterval(dailyTimer);
+      dailyTimer = null;
+      tray?.destroy();
+      tray = null;
       for (const key of [...kicadWatchers.keys()]) await stopKicadProjects(key);
       for (const key of [...jlcWatchers.keys()]) await stopJlcProjects(key);
       const entries = [...watchers.values()];
@@ -848,10 +964,13 @@ function cleanup(): Promise<void> {
 }
 
 app.on('before-quit', (e) => {
+  quitting = true;
   if (cleanedUp) return;
   e.preventDefault();
   void cleanup().then(() => app.quit());
 });
+
+app.on('second-instance', () => focusWindow());
 
 app.on('window-all-closed', () => {
   void cleanup().then(() => app.quit());
@@ -860,6 +979,7 @@ app.on('window-all-closed', () => {
 app
   .whenReady()
   .then(async () => {
+    if (!primaryInstance) return;
     if (process.platform === 'win32') app.setAppUserModelId('dev.spicerewind.app');
     settingsFile = join(app.getPath('userData'), 'settings.json');
     settings = await loadSettings(settingsFile);
@@ -869,7 +989,9 @@ app
     await migrateLegacyAiKey();
     Menu.setApplicationMenu(null);
     registerIpc();
+    createTray();
     createWindow();
+    startDailyTimer();
   })
   .catch((e: unknown) => {
     console.error('[main] startup failed:', e);

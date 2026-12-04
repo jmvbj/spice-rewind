@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { JlcError } from '../../src/node/jlcCli';
-import { JlcProjectWatcher, findJlcProjects } from '../../src/node/jlcProject';
+import { JlcProjectWatcher, findJlcProjects, schematicSourcePath } from '../../src/node/jlcProject';
 import type { ExportFn, JlcProjectInfo, SinkFn } from '../../src/node/jlcProject';
 import type { AddVersionResult, SnapshotMeta } from '../../src/node/snapshotStore';
 
@@ -25,6 +25,16 @@ async function waitFor(cond: () => boolean, ms = 8000): Promise<void> {
     await sleep(20);
   }
 }
+
+describe('schematicSourcePath', () => {
+  it('keeps the project file for one schematic and adds a safe schematic name for several', () => {
+    const f = join('C:', 'p', 'board.eprj2');
+    expect(schematicSourcePath(f, 'Main', 1)).toBe(f);
+    expect(schematicSourcePath(f, 'Main', 2)).toBe(join('C:', 'p', 'board.eprj2 - Main'));
+    expect(schematicSourcePath(f, 'a/b:c*?', 3)).toBe(join('C:', 'p', 'board.eprj2 - a_b_c__'));
+    expect(schematicSourcePath(f, '   ', 2)).toBe(join('C:', 'p', 'board.eprj2 - schematic'));
+  });
+});
 
 describe('findJlcProjects', () => {
   let dir: string;
@@ -75,17 +85,22 @@ describe('JlcProjectWatcher', () => {
   let errors: JlcError[];
   let states: JlcProjectInfo['state'][];
   let running: boolean;
+  let sinkPaths: string[];
 
-  const exportFn: ExportFn = async (f) => {
+  let schematics: string[];
+  let requests: (boolean | undefined)[];
+  const exportFn: ExportFn = async (f, req) => {
     exports.push(f);
+    requests.push(req?.allowOpenEditor);
     concurrent++;
     maxConcurrent = Math.max(maxConcurrent, concurrent);
     await sleep(30);
     concurrent--;
     if (exportResult === 'running') return { ok: false, error: { code: 'EDITOR_RUNNING', message: 'running' } };
-    return exportResult === 'ok' ? { ok: true, value: `PROTEL NETLIST 2.0 ${exports.length}` } : { ok: false, error: { code: 'EXPORT_FAILED', message: 'boom', detail: 'x' } };
+    return exportResult === 'ok' ? { ok: true, value: schematics.map((s) => ({ schematic: s, text: `PROTEL NETLIST 2.0 ${exports.length} ${s}` })) } : { ok: false, error: { code: 'EXPORT_FAILED', message: 'boom', detail: 'x' } };
   };
-  const sink: SinkFn = async (): Promise<AddVersionResult> => {
+  const sink: SinkFn = async (p): Promise<AddVersionResult> => {
+    sinkPaths.push(p);
     const m = meta(created.length + 1);
     return sinkStatus === 'created' ? { status: 'created', meta: m, warnings: [], projectCreated: false } : { status: 'duplicate', meta: m, warnings: [] };
   };
@@ -117,6 +132,9 @@ describe('JlcProjectWatcher', () => {
     errors = [];
     states = [];
     running = false;
+    schematics = ['Schematic1'];
+    requests = [];
+    sinkPaths = [];
     watcher = undefined;
   });
   afterEach(async () => {
@@ -244,6 +262,29 @@ describe('JlcProjectWatcher', () => {
     await sleep(200);
     expect(exports).toHaveLength(1);
     watcher = undefined;
+  });
+
+  it('stores one version per schematic under its own source name', async () => {
+    schematics = ['Main', 'Power'];
+    watcher = await start();
+    await waitFor(() => created.length === 2);
+    expect(sinkPaths).toEqual([join(dir, 'guaji.eprj2 - Main'), join(dir, 'guaji.eprj2 - Power')]);
+  });
+
+  it('uses the project file itself as the source name when there is one schematic', async () => {
+    watcher = await start();
+    await waitFor(() => created.length === 1);
+    expect(sinkPaths).toEqual([file]);
+  });
+
+  it('the daily backup asks to export even while the editor is open', async () => {
+    running = true;
+    watcher = await start();
+    await sleep(150);
+    expect(exports).toEqual([]);
+    const r = await watcher.scheduledSnapshot();
+    expect(r.status).toBe('created');
+    expect(requests).toEqual([true]);
   });
 
   it('follows an .eprj3 folder project by its files', async () => {

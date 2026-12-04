@@ -12,6 +12,9 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   reducedEffects: false,
   language: 'en',
   sound: true,
+  openAtLogin: false,
+  closeToTray: true,
+  jlcDailyBackup: true,
 };
 
 /** The folder list; a single `folder` from older versions becomes a list of one. Duplicates and non-strings are dropped. */
@@ -36,6 +39,9 @@ export function sanitizeSettings(raw: unknown, base: DesktopSettings = DEFAULT_S
     reducedEffects: typeof r.reducedEffects === 'boolean' ? r.reducedEffects : base.reducedEffects,
     language: r.language === 'en' || r.language === 'zh' ? r.language : base.language,
     sound: typeof r.sound === 'boolean' ? r.sound : base.sound,
+    openAtLogin: typeof r.openAtLogin === 'boolean' ? r.openAtLogin : base.openAtLogin,
+    closeToTray: typeof r.closeToTray === 'boolean' ? r.closeToTray : base.closeToTray,
+    jlcDailyBackup: typeof r.jlcDailyBackup === 'boolean' ? r.jlcDailyBackup : base.jlcDailyBackup,
   };
 }
 

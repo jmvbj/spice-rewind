@@ -242,24 +242,46 @@ export async function checkJlcCli(cli: string, run: RunFn = runFile): Promise<Jl
 
 // ---- exporting ----------------------------------------------------------------------------------------------
 
-/** Fixed script that runs inside the editor. It contains no user data. */
+/** One exported netlist: the schematic it belongs to and its Protel text. */
+export interface JlcNetlist {
+  schematic: string;
+  text: string;
+}
+
+/**
+ * Fixed script that runs inside the editor. It contains no user data.
+ * It waits for the project to load, then exports every schematic (first page opened, Protel2 netlist).
+ * When a netlist equals the one before it, the editor may not have switched documents yet: it waits a little.
+ */
 export const EXPORT_SCRIPT = `const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-let page;
-for (let i = 0; i < 120 && !page; i++) {
-  const schematics = await eda.dmt_Schematic.getAllSchematicsInfo();
-  const first = schematics && schematics[0];
-  page = first && first.page && first.page[0];
-  if (!page) await sleep(500);
+let schematics = [];
+for (let i = 0; i < 120; i++) {
+  const list = await eda.dmt_Schematic.getAllSchematicsInfo();
+  schematics = Array.isArray(list) ? list.filter((s) => s && s.page && s.page[0]) : [];
+  if (schematics.length > 0) break;
+  await sleep(500);
 }
-if (!page) throw new Error('NO_SCHEMATIC');
-await eda.dmt_EditorControl.openDocument(page.uuid);
-let file;
-for (let i = 0; i < 40 && !file; i++) {
-  file = await eda.sch_ManufactureData.getNetlistFile('netlist', 'Protel2');
-  if (!file) await sleep(500);
+if (schematics.length === 0) throw new Error('NO_SCHEMATIC');
+const out = [];
+let previous = null;
+for (const s of schematics) {
+  await eda.dmt_EditorControl.openDocument(s.page[0].uuid);
+  let text = null;
+  for (let i = 0; i < 40 && text === null; i++) {
+    const file = await eda.sch_ManufactureData.getNetlistFile('netlist', 'Protel2');
+    if (file) text = await file.text();
+    else await sleep(500);
+  }
+  if (text === null) throw new Error('EMPTY_OUTPUT');
+  for (let i = 0; i < 10 && previous !== null && text === previous; i++) {
+    await sleep(500);
+    const file = await eda.sch_ManufactureData.getNetlistFile('netlist', 'Protel2');
+    if (file) text = await file.text();
+  }
+  previous = text;
+  out.push({ schematic: String(s.name || s.uuid || ''), text });
 }
-if (!file) throw new Error('EMPTY_OUTPUT');
-return await file.text();
+return out;
 `;
 
 export interface JlcExportOptions {
@@ -268,6 +290,11 @@ export interface JlcExportOptions {
   tempRoot?: string;
   openTimeoutMs?: number;
   exportTimeoutMs?: number;
+  /**
+   * Export even while the user's editor is open (the daily backup). The export still works on a copy in its own
+   * hidden window, and the client is then never stopped.
+   */
+  allowOpenEditor?: boolean;
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -311,19 +338,32 @@ async function copyProject(projectPath: string, dir: string): Promise<string> {
   return dst;
 }
 
-async function shutdown(run: RunFn, cli: string, sessionId: string | undefined): Promise<void> {
+async function shutdown(run: RunFn, cli: string, sessionId: string | undefined, startedClient: boolean): Promise<void> {
   if (sessionId) {
     const c = await callCli(run, cli, ['session', 'close', '--session', sessionId, '--destroy', 'true'], SHORT_TIMEOUT_MS, 'closing the session', 'EXPORT_FAILED');
     if (!c.ok) console.error(`jlcCli: cannot close the session: ${c.error.message}: ${c.error.detail ?? ''}`);
   }
-  // This app started the client (doctor said "not running"). Never stop it when the user has opened a window meanwhile.
+  // Stop the client only when this app started it, and never when the user has opened a window meanwhile.
+  if (!startedClient) return;
   const list = await callCli(run, cli, ['session', 'list'], SHORT_TIMEOUT_MS, 'listing sessions', 'EXPORT_FAILED');
   if (list.ok && Array.isArray(list.value) && list.value.some((s) => (s as { origin?: unknown }).origin === 'user')) return;
   const stopped = await callCli(run, cli, ['stop'], SHORT_TIMEOUT_MS, 'stopping the client', 'EXPORT_FAILED');
   if (!stopped.ok) console.error(`jlcCli: cannot stop the client: ${stopped.error.message}: ${stopped.error.detail ?? ''}`);
 }
 
-async function exportInner(cli: string, projectPath: string, opts: JlcExportOptions): Promise<JlcResult<string>> {
+/** Checks the value returned by the script: a non-empty list of Protel netlists. */
+function asNetlists(value: unknown): JlcNetlist[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const out: JlcNetlist[] = [];
+  for (const v of value) {
+    const item = v as { schematic?: unknown; text?: unknown } | null;
+    if (typeof item?.text !== 'string' || !/^\uFEFF?\s*PROTEL NETLIST/i.test(item.text)) return null;
+    out.push({ schematic: typeof item.schematic === 'string' ? item.schematic : '', text: item.text.replace(/^\uFEFF/, '') });
+  }
+  return out;
+}
+
+async function exportInner(cli: string, projectPath: string, opts: JlcExportOptions): Promise<JlcResult<JlcNetlist[]>> {
   const run = opts.run ?? runFile;
   try {
     const st = await stat(projectPath);
@@ -334,7 +374,8 @@ async function exportInner(cli: string, projectPath: string, opts: JlcExportOpti
 
   const doctor = await callCli(run, cli, ['doctor'], SHORT_TIMEOUT_MS, 'doctor', 'EXPORT_FAILED');
   if (!doctor.ok) return doctor;
-  if ((doctor.value as { connected?: unknown } | null)?.connected === true) {
+  const editorOpen = (doctor.value as { connected?: unknown } | null)?.connected === true;
+  if (editorOpen && opts.allowOpenEditor !== true) {
     return { ok: false, error: { code: 'EDITOR_RUNNING', message: 'JLC EDA is running; close it so the project can be backed up', detail: basename(cli) } };
   }
 
@@ -371,16 +412,17 @@ async function exportInner(cli: string, projectPath: string, opts: JlcExportOpti
       'EXPORT_FAILED',
     );
     if (!out.ok) return out;
-    if (typeof out.value !== 'string' || !/^\uFEFF?\s*PROTEL NETLIST/i.test(out.value)) {
+    const netlists = asNetlists(out.value);
+    if (!netlists) {
       return { ok: false, error: { code: 'EMPTY_OUTPUT', message: 'The client returned no Protel netlist', detail: basename(projectPath) } };
     }
-    return { ok: true, value: out.value.replace(/^\uFEFF/, '') };
+    return { ok: true, value: netlists };
   } catch (e) {
     return { ok: false, error: { code: 'EXPORT_FAILED', message: 'The netlist export could not be prepared', detail: e instanceof Error ? e.message : String(e) } };
   } finally {
     if (started) {
       try {
-        await shutdown(run, cli, sessionId);
+        await shutdown(run, cli, sessionId, !editorOpen);
       } catch (e) {
         console.error(`jlcCli: shutdown failed: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -396,10 +438,10 @@ async function exportInner(cli: string, projectPath: string, opts: JlcExportOpti
 }
 
 /**
- * Exports the Protel2 netlist of a JLC EDA project (`.eprj`, `.eprj2`, `.eprj3`).
- * Works on a temporary copy and refuses to run while the user's editor is open.
+ * Exports one Protel2 netlist per schematic of a JLC EDA project (`.eprj`, `.eprj2`, `.eprj3`).
+ * Works on a temporary copy; refuses to run while the user's editor is open unless `allowOpenEditor` is set.
  */
-export function exportJlcNetlist(cli: string, projectPath: string, opts: JlcExportOptions = {}): Promise<JlcResult<string>> {
+export function exportJlcNetlist(cli: string, projectPath: string, opts: JlcExportOptions = {}): Promise<JlcResult<JlcNetlist[]>> {
   return exclusive(async () => {
     busy++;
     try {

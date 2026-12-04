@@ -8,7 +8,7 @@ import { readdir } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { runFile, systemTool } from './kicadCli';
 import { isJlcExportBusy } from './jlcCli';
-import type { JlcError, JlcResult } from './jlcCli';
+import type { JlcError, JlcNetlist, JlcResult } from './jlcCli';
 import type { AddVersionResult, SnapshotMeta } from './snapshotStore';
 import type { Warning } from '../core/index';
 
@@ -58,7 +58,21 @@ export async function findJlcProjects(folder: string): Promise<JlcProjectRef[]> 
   return out.sort((a, b) => a.file.localeCompare(b.file));
 }
 
-export type ExportFn = (projectFile: string) => Promise<JlcResult<string>>;
+export interface ExportRequest {
+  /** Export even while the user's editor is open (the daily backup). */
+  allowOpenEditor?: boolean;
+}
+export type ExportFn = (projectFile: string, request?: ExportRequest) => Promise<JlcResult<JlcNetlist[]>>;
+
+/**
+ * The source path under which a schematic's netlist is stored. With one schematic it is the project file; with
+ * several, `<project file> - <schematic name>` next to it, so every schematic has its own history.
+ */
+export function schematicSourcePath(projectFile: string, schematic: string, count: number): string {
+  if (count <= 1) return projectFile;
+  const safe = schematic.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() || 'schematic';
+  return join(dirname(projectFile), `${basename(projectFile)} - ${safe}`);
+}
 export type SinkFn = (projectFile: string, netlistText: string) => Promise<AddVersionResult>;
 export type RunningFn = () => Promise<boolean>;
 
@@ -206,9 +220,9 @@ export class JlcProjectWatcher {
     }
   }
 
-  private trigger(manual: boolean): Promise<JlcSnapshotOutcome> {
+  private trigger(manual: boolean, request: ExportRequest = {}): Promise<JlcSnapshotOutcome> {
     if (this.inFlight) return this.inFlight;
-    const run = this.runExport(manual).finally(() => {
+    const run = this.runExport(manual, request).finally(() => {
       this.inFlight = undefined;
     });
     this.inFlight = run;
@@ -218,6 +232,11 @@ export class JlcProjectWatcher {
   /** Takes a snapshot now (the "back up now" button). A running editor gives EDITOR_RUNNING. */
   snapshotNow(): Promise<JlcSnapshotOutcome> {
     return this.trigger(true);
+  }
+
+  /** The daily backup: exports the saved project even while the user's editor is open. */
+  scheduledSnapshot(): Promise<JlcSnapshotOutcome> {
+    return this.trigger(false, { allowOpenEditor: true });
   }
 
   private fail(error: JlcError, manual: boolean): JlcSnapshotOutcome {
@@ -235,29 +254,41 @@ export class JlcProjectWatcher {
     return { status: 'error', error };
   }
 
-  private async runExport(manual: boolean): Promise<JlcSnapshotOutcome> {
+  private async runExport(manual: boolean, request: ExportRequest): Promise<JlcSnapshotOutcome> {
     this.pending = false;
     this.setState('exporting');
-    const exported = await this.exportFn(this.file);
+    const exported = await this.exportFn(this.file, request);
     if (!exported.ok) return this.fail(exported.error, manual);
-    let result: AddVersionResult;
+    const netlists = exported.value;
+    const results: { path: string; result: AddVersionResult }[] = [];
     try {
-      result = await this.sink(this.file, exported.value);
+      for (const n of netlists) {
+        const path = schematicSourcePath(this.file, n.schematic, netlists.length);
+        results.push({ path, result: await this.sink(path, n.text) });
+      }
     } catch (e) {
       return this.fail({ code: 'EXPORT_FAILED', message: 'The snapshot could not be saved', detail: e instanceof Error ? e.message : String(e) }, manual);
     }
     this.lastError = undefined;
     this.setState('closed');
-    if (result.status === 'created') {
-      this.callbacks.onVersion?.(result.meta, result.warnings);
-      return { status: 'created', meta: result.meta };
+    let created: SnapshotMeta | undefined;
+    let parseError = false;
+    let duplicate: SnapshotMeta | undefined;
+    for (const { path, result } of results) {
+      if (result.status === 'created') {
+        created ??= result.meta;
+        this.callbacks.onVersion?.(result.meta, result.warnings);
+      } else if (result.status === 'duplicate') {
+        duplicate ??= result.meta;
+        this.callbacks.onSkipped?.({ filePath: path, reason: 'duplicate', meta: result.meta });
+      } else {
+        parseError = true;
+        this.callbacks.onSkipped?.({ filePath: path, reason: 'parse-error' });
+      }
     }
-    if (result.status === 'duplicate') {
-      this.callbacks.onSkipped?.({ filePath: this.file, reason: 'duplicate', meta: result.meta });
-      return { status: 'duplicate', meta: result.meta };
-    }
-    this.callbacks.onSkipped?.({ filePath: this.file, reason: 'parse-error' });
-    return { status: 'parse-error' };
+    if (created) return { status: 'created', meta: created };
+    if (parseError) return { status: 'parse-error' };
+    return { status: 'duplicate', ...(duplicate ? { meta: duplicate } : {}) };
   }
 
   /** Stops watching and the timer and waits for a running export. Safe to call more than once. */

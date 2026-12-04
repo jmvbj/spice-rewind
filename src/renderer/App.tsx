@@ -12,6 +12,7 @@ import {
 import { AiSettings } from "./panes/AiSettings";
 import { KicadSettings } from "./panes/KicadSettings";
 import { JlcSettings } from "./panes/JlcSettings";
+import { BackgroundSettings } from "./panes/BackgroundSettings";
 import { StorageInfo } from "./panes/StorageInfo";
 import { SettingsDialog } from "./panes/SettingsDialog";
 import { applyTheme, DEFAULT_THEME, loadTheme, saveTheme, type Theme } from "./theme";
@@ -194,6 +195,7 @@ function DesktopApp({ api }: { api: SpiceRewindApi }) {
       reduced={{ value: reduced, onChange: changeReduced }}
       settingsExtra={
         <>
+          <BackgroundSettings api={api} />
           <StorageInfo dir={wb.storeDir} />
           <KicadSettings api={api} />
           <JlcSettings api={api} />

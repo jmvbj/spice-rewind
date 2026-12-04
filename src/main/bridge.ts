@@ -57,6 +57,12 @@ export interface DesktopSettings {
   language: 'en' | 'zh';
   /** Play the new-version beep (renderer side). Default true. */
   sound: boolean;
+  /** Start the app hidden at Windows login. Read from Windows on every getSettings (packaged app only). */
+  openAtLogin: boolean;
+  /** Closing the window hides it to the tray and keeps watching. Default true. */
+  closeToTray: boolean;
+  /** Back up every JLC EDA project at 23:59 each day, even while the editor is open. Default true. */
+  jlcDailyBackup: boolean;
 }
 
 /** AI connection as seen by the renderer. The API key itself never crosses the IPC boundary. */

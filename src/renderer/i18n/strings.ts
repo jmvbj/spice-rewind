@@ -35,6 +35,14 @@ export const STRINGS = {
       NO_SCHEMATIC: "The schematic {detail} was not found next to the project file.",
     },
   },
+  background: {
+    title: "BACKGROUND",
+    openAtLogin: "Start at Windows login (in the background)",
+    closeToTray: "Keep running in the tray when the window is closed",
+    jlcDaily: "Back up JLC EDA projects every day at 23:59, even while the editor is open",
+    jlcDailyHint: "The daily backup uses the last saved state of the project. Changes not yet saved in the editor are not included. The app must be running at 23:59.",
+    packagedOnly: "Start at login is available in the installed app only.",
+  },
   jlc: {
     title: "JLC EDA",
     hint: "JLC EDA projects in watched folders are backed up automatically. This needs the JLC EDA Pro desktop client, version 4.1.70 or newer.",
