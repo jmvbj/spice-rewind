@@ -38,7 +38,7 @@ Built entirely in Kiro with a spec-driven workflow: every feature started as a s
 - **Steering:** `product.md`, `tech.md`, `structure.md` and `hardware-rules.md` fix the stack and strict rules: `src/core/` is pure TypeScript with no Node, Electron or DOM imports, every entry point returns a `Result` and never throws, external programs run only from two adapter modules without a shell, and the audit reads only the SPICE view.
 - **Hooks:** a `PostFileSave` hook on `.net`/`.enet` files runs the CLI tools and the MCP tools and summarizes the diff and audit findings.
 - **MCP:** `src/mcp/server.ts` exposes the snapshot store to Kiro as `list_projects`, `get_latest_spice`, `get_diff` and `run_audit`.
-- **Property-based testing:** fast-check tests, each tagged with its property and the requirements it validates, alongside unit tests. 417 automated tests in 59 files.
+- **Property-based testing:** fast-check tests, each tagged with its property and the requirements it validates, alongside unit tests. 419 automated tests in 59 files.
 - **Verification on clean machines:** a GitHub Actions workflow runs the tests, builds the installer, runs the packaged app from a clean folder, and installs KiCad on a fresh Windows VM to prove that it is found and used. A Docker run reproduces the Linux CI.
 - **Stack:** TypeScript, React + Vite, Electron (parsing and diffing in a worker thread), chokidar, `@modelcontextprotocol/sdk` with Zod, vitest, fast-check.
 
@@ -59,7 +59,7 @@ Built entirely in Kiro with a spec-driven workflow: every feature started as a s
 - One engine, four channels, same results.
 - Parse + diff + audit of a ~4,500-line netlist measured at about 8 ms.
 - Automatic backups straight from KiCad and JLC EDA projects, found on any computer through the installers' registry entries.
-- 417 automated tests in 59 files, including property tests for the design properties, and a Windows CI that tests the real installer on a fresh machine.
+- 419 automated tests in 59 files, including property tests for the design properties, and a Windows CI that tests the real installer on a fresh machine.
 
 ## What we learned
 
