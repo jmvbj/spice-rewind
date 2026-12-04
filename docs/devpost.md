@@ -83,6 +83,7 @@ We used Kiro for the whole project. **Spec-driven development:** six specs (engi
 
 ## Try it out
 
+- Demo video: https://youtu.be/PgeYR4YH-EY
 - Web demo: https://jmvbj.github.io/spice-rewind/
 - Source: https://github.com/jmvbj/spice-rewind
 - Windows download (portable exe, zip with sample netlists, and the samples alone): https://github.com/jmvbj/spice-rewind/releases/latest

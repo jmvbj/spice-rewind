@@ -2,6 +2,7 @@
 
 SPICE Rewind revives two ideas from 1973: the text-first SPICE "card deck" netlist as the way to read a circuit, and the UNIX pipe philosophy of small tools that compose through text streams (`eda2spice | spicediff | spiceaudit`). It turns EDA-exported netlists (JLC EDA `PROTEL NETLIST 2.0`, KiCad `.net`) into a canonical, deterministic SPICE-style text form, snapshots every revision of a watched folder, diffs revisions at the connectivity level, audits the circuit with local hardware rules, and packages the result for AI review. It is **not** a simulator: there is no circuit solver, no chip voltage-rating database and no strict graph isomorphism.
 
+- **Demo video (2:36):** https://youtu.be/PgeYR4YH-EY
 - **Live demo (browser, no uploads):** https://jmvbj.github.io/spice-rewind/
 - **Desktop download (Windows):** https://github.com/jmvbj/spice-rewind/releases/latest (single-file portable `.exe`, or a `.zip` to unpack once for a faster start on slower computers)
 
