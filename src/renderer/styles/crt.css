@@ -356,3 +356,98 @@ body {
 .icon-btn svg { filter: drop-shadow(0 0 3px rgba(var(--fg-rgb), 0.6)); }
 .icon-btn:hover svg { filter: none; }
 .vt-kicad { margin-bottom: 8px; }
+
+/* ---- Visual polish: rounded corners, spacing and focus states (kept in the amber CRT style) ---------------- */
+:root {
+  --r-lg: 10px;
+  --r-md: 7px;
+  --r-sm: 5px;
+  --soft: rgba(var(--fg-rgb), 0.07);
+  --soft-strong: rgba(var(--fg-rgb), 0.14);
+  --ring: 0 0 0 2px rgba(var(--fg-rgb), 0.35);
+}
+
+/* Panes and the web header */
+.pane { border-radius: var(--r-lg); overflow: hidden; }
+.pane-title { padding: 6px 12px; }
+.pane-body { padding: 12px 14px; }
+.app-header { border-radius: var(--r-lg); }
+.crt.desktop .app-header { border-radius: 0; }
+
+/* Cards inside the panes */
+.demo-box, .slot, .vt-project, .timeline-item, .code, .ascii-view, .dropzone, .pack-text { border-radius: var(--r-md); }
+.demo-box { padding: 10px; }
+.slot { padding: 8px 10px; background: var(--soft); }
+.vt-project { padding: 6px 8px; background: var(--soft); }
+.vt-row { border-radius: var(--r-sm); }
+.vt-row:hover { background: var(--soft); }
+.timeline-item { transition: background 0.15s ease; }
+.code { background: rgba(0, 0, 0, 0.4); }
+.line { border-radius: 3px; }
+
+/* Badges as pills */
+.badge { border-radius: 999px; padding: 0 8px; }
+
+/* Buttons */
+.btn, .seg, .icon-btn { border-radius: var(--r-sm); }
+.btn { transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
+.btn:hover:not(:disabled) { box-shadow: 0 0 10px rgba(var(--fg-rgb), 0.35); }
+.btn-primary { border-radius: var(--r-md); }
+.seg { overflow: hidden; }
+.actions { align-items: center; gap: 8px 10px; }
+
+/* Text fields, selects, pickers */
+input[type="text"], input[type="password"], input[type="date"], input[type="url"], input[type="search"], select, textarea,
+.settings-box .field select, .settings-box .field input, .ascii-input, .vt-select-merge {
+  border-radius: var(--r-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.settings-box .field select, .settings-box .field input, .ascii-input, .vt-select-merge { background: rgba(0, 0, 0, 0.55); padding: 6px 8px; }
+input[type="text"]:focus, input[type="password"]:focus, input[type="date"]:focus, select:focus, textarea:focus, .ascii-input:focus {
+  outline: none;
+  border-color: var(--fg);
+  box-shadow: var(--ring);
+}
+input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(70%) sepia(80%) saturate(900%) hue-rotate(5deg); cursor: pointer; }
+input[type="checkbox"] { accent-color: var(--fg); width: 15px; height: 15px; vertical-align: -2px; margin: 0 6px 0 0; }
+.settings-box input[type="color"] { border-radius: var(--r-sm); overflow: hidden; }
+.swatch { border-radius: 3px; }
+
+/* Dialogs */
+.pack-modal { backdrop-filter: blur(2px); }
+.pack-modal-box { border-radius: 12px; padding: 16px 18px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6), 0 0 24px rgba(var(--fg-rgb), 0.12); }
+
+/* Settings: each group is a card */
+.settings-box { width: min(600px, 92vw); gap: 10px; }
+.settings-box > h2.section-title { margin: 0 0 4px; padding-bottom: 8px; font-size: 14px; border-bottom: 1px solid var(--border); }
+.settings-group { margin: 0; border-radius: var(--r-md); background: var(--soft); overflow: hidden; transition: border-color 0.15s ease; }
+.settings-group[open] { border-color: var(--fg-dim); }
+.settings-summary { padding: 10px 14px; font-size: 13px; transition: background 0.15s ease; }
+.settings-summary::before { content: "\25B8"; transition: transform 0.15s ease; transform-origin: 35% 50%; }
+.settings-group[open] > .settings-summary::before { content: "\25B8"; transform: rotate(90deg); }
+.settings-summary:hover, .settings-summary:focus-visible { background: var(--soft-strong); }
+.settings-group-body { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; }
+.settings-group-body > * { margin-top: 0; margin-bottom: 0; }
+.settings-group-body p { margin: 0; }
+.settings-group-body .section-title { margin: 6px 0 0; padding-bottom: 4px; }
+.settings-group-body .toggle, .settings-box .settings-group-body label.toggle { display: inline-flex; align-items: center; color: var(--fg); }
+.settings-group-body .field { gap: 6px; }
+.settings-group-body .actions .field { flex: 1 1 200px; }
+.settings-box > .actions { justify-content: flex-end; margin-top: 4px; }
+
+/* Thin scrollbars in the theme colour */
+* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--fg-dim); background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .settings-summary, .settings-summary::before, .timeline-item, .settings-group { transition: none; }
+}
+.crt-reduced .btn, .crt-reduced .settings-summary::before { transition: none; }
+/* Open groups keep their height; the dialog scrolls instead of squeezing them. */
+.settings-box > * { flex-shrink: 0; }
+.settings-box { overflow-y: auto; }
+.settings-box > .actions { position: sticky; bottom: -16px; margin: 4px -18px -16px; padding: 10px 18px 14px; background: var(--bg-pane); border-top: 1px solid var(--border); }
