@@ -41,7 +41,7 @@ Built for Kiroween 2026, Resurrection category.
 - **EN / 中文 UI**, amber CRT style.
 - **Notifications and CRT beep** when a new version is snapshotted (OS notification, with an in-window fallback; beep can be turned off in settings).
 - **CLI tools:** `eda2spice`, `spicediff`, `spiceaudit`.
-- **MCP stdio server:** `get_latest_spice`, `get_diff`, `run_audit`.
+- **MCP stdio server:** `list_projects`, `get_latest_spice`, `get_diff`, `run_audit`.
 
 All channels share one pure engine in `src/core/`.
 
@@ -55,7 +55,7 @@ All channels share one pure engine in `src/core/`.
 ### Windows portable exe or zip
 1. Download `SPICE-Rewind-<version>-portable.exe` from the [latest release](https://github.com/jmvbj/spice-rewind/releases/latest). The exe unpacks itself on every start and shows a splash image meanwhile; on a slower computer download `SPICE-Rewind-<version>-win-x64.zip` instead, unpack it once and run `SPICE Rewind.exe` (starts in about a second).
 2. The exe is **unsigned**, so Windows SmartScreen may warn. Click **More info**, then **Run anyway**.
-3. Try the watcher: create an empty folder, add it with **ADD FOLDER…** in the app (several folders can be watched at once; they share one snapshot store, shown in Settings), copy `samples/versionA.net` into it, then overwrite it with `samples/versionB.net` (or copy B in as a new file). Each stored revision appears on the timeline with a diff against the previous one.
+3. Try the watcher: create an empty folder, add it with **ADD FOLDER…** in the app (several folders can be watched at once; they share one snapshot store, shown in Settings), copy `versionA.net` into it, then overwrite it with `versionB.net` (or copy B in as a new file). The samples are in the `sample-netlists` folder of the zip, in `sample-netlists.zip` of the release, and in `samples/` of this repository. Each stored revision appears on the timeline with a diff against the previous one.
 
 ## Build from source (Windows)
 
@@ -131,9 +131,10 @@ The repo's own `.kiro/settings/mcp.json` contains the author's machine paths; re
 
 | Tool | Arguments (all optional) | Returns |
 |---|---|---|
-| `get_latest_spice` | `folder`, `file` (netlist path, bypasses the store) | Canonical SPICE of the latest snapshot |
-| `get_diff` | `folder`, `from`, `to` (snapshot sequence numbers), `mode` (`designator` or `topology`) | Diff report; default is previous vs latest |
-| `run_audit` | `folder`, `seq`, `changedNetsOnly`, `file` | Audit findings of the latest (or given) snapshot |
+| `list_projects` | `folder` | Projects in the store (one design each, named after the main chip) with their version counts |
+| `get_latest_spice` | `folder`, `project`, `file` (netlist path, bypasses the store) | Canonical SPICE of the latest snapshot |
+| `get_diff` | `folder`, `project`, `from`, `to` (snapshot sequence numbers), `mode` (`designator` or `topology`) | Diff report; default is previous vs latest |
+| `run_audit` | `folder`, `project`, `seq`, `changedNetsOnly`, `file` | Audit findings of the latest (or given) snapshot |
 
 ## How Kiro was used
 

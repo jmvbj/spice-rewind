@@ -16,6 +16,13 @@ extraResources:
     to: icon.ico
   - from: build/icon.png
     to: icon.png
+# Test data for judges, next to the exe in the zip build (also attached to the release for the portable exe).
+extraFiles:
+  - from: samples
+    to: sample-netlists
+    filter:
+      - "*.net"
+      - README.txt
 extraMetadata:
   main: dist/main/main.js
 # worker_threads cannot load from inside app.asar. The worker, the shared chunk it imports,
