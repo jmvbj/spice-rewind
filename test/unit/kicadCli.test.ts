@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { audit } from '../../src/core/audit';
 import { parseNetlist } from '../../src/core/index';
@@ -55,7 +55,7 @@ describe('findKicadCli', () => {
 
   it('finds it on PATH', () => {
     const fs = fakeFs(['F:\\bin\\kicad-cli.exe']);
-    const env = { PATH: ['C:\\Windows', 'F:\\bin\\'].join(delimiter) };
+    const env = { PATH: ['C:\\Windows', 'F:\\bin\\'].join(';') };
     expect(findKicadCli({ env, deps: fs, platform: win })).toEqual({ path: 'F:\\bin\\kicad-cli.exe', source: 'path' });
   });
 

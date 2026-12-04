@@ -6,7 +6,7 @@ SPICE Rewind
 
 ## Elevator pitch (≤ 200 chars)
 
-Turns PCB netlists into readable SPICE text, diffs revisions by connectivity, and audits for missing pull-ups. Desktop, web, CLI and MCP.
+Backs up KiCad and JLC EDA projects as readable SPICE text, diffs revisions by connectivity, and audits with local rules. Desktop, web, CLI, MCP.
 
 ## Category
 
@@ -20,10 +20,11 @@ In 1973, SPICE described circuits as a text "card deck", and UNIX pipes let smal
 
 SPICE Rewind converts netlists exported from JLC EDA (`PROTEL NETLIST 2.0`) and KiCad (`.net`) into one canonical, deterministic SPICE-style text.
 
-- **Snapshots** every revision of a watched folder (desktop app), with a notification and beep on each new version.
+- **Snapshots** every revision of the watched folders (desktop app), with a notification and beep on each new version. Versions are grouped by project (named after the main chip) and can carry a note.
+- **Backs up KiCad and JLC EDA projects automatically**: the app exports the netlist with `kicad-cli` or with the JLC EDA Pro client's command line (hidden window, temporary copy of the project), so no manual export is needed. Altium and other tools work through an exported Protel netlist.
 - **Diffs at the connectivity level**: added, removed and rewired parts and nets. A **Topology** mode matches parts by part, value, footprint and nets, so a pure re-annotation shows zero real changes, while **Designator** mode shows the noise.
-- **Audits** with local hardware rules (no network, no simulation). In the demo, removing R13 from the RP2354A + AXP173 board produces `[error] IO1 missing pull-up (QMC5883L SCL)`.
-- **Packages an AI review pack** (diff, findings, SPICE text) to copy or download as Markdown, and exports a report.
+- **Audits** with local hardware rules (no simulation): floating pins, single-ended passives, decoupling per power net, power-ground shorts, resistor dividers, BOM mismatches. The audit reads only what the canonical SPICE text contains, so the CLI pipe, the web demo and the desktop app give identical findings.
+- **Packages an AI review pack** (diff, findings, SPICE text) to copy or download as Markdown, and exports a report. In the desktop app the pack can also be sent to a model you configure (OpenAI-compatible API, key stored with the OS keychain). Nothing is sent unless you press the button; the web demo makes no network requests.
 - **Ships four ways from one pure engine**: Windows desktop app, browser web demo, CLI tools (`eda2spice`, `spicediff`, `spiceaudit`) and an MCP stdio server (`get_latest_spice`, `get_diff`, `run_audit`).
 
 It does not simulate circuits.
@@ -36,7 +37,7 @@ Built entirely in Kiro with a spec-driven workflow.
 - **Steering:** `product.md`, `tech.md` and `structure.md` fix the stack and a strict rule: `src/core/` is pure TypeScript with no Node, Electron or DOM imports, and every entry point returns a `Result` and never throws. All delivery channels depend on it, not the reverse.
 - **Hooks:** a `PostFileSave` hook on `.net`/`.enet` files runs the CLI tools and the MCP tools and summarizes the diff and audit findings.
 - **MCP:** `src/mcp/server.ts` exposes the engine to Kiro as `get_latest_spice`, `get_diff` and `run_audit`.
-- **Property-based testing:** fast-check tests, each tagged with its property and the requirements it validates, alongside unit tests. 201 automated tests in 33 files.
+- **Property-based testing:** fast-check tests, each tagged with its property and the requirements it validates, alongside unit tests. 402 automated tests in 56 files.
 - **Stack:** TypeScript, React + Vite, Electron (portable Windows exe, parsing and diffing in a worker thread), chokidar, `@modelcontextprotocol/sdk` with Zod, vitest, fast-check.
 
 ## Challenges we ran into
@@ -49,11 +50,12 @@ Built entirely in Kiro with a spec-driven workflow.
 
 ## Accomplishments that we're proud of
 
-- A real board (RP2354A + AXP173) where a one-part removal is found, explained, and flagged as an error within the same tool.
+- A real board (RP2354A + AXP173) where removing one part (R13) shows up as one line in the diff, with the nets it touched.
 - The topology diff reporting zero changes for a re-annotated board.
 - One engine, four channels, same results.
 - Parse + diff + audit of a ~4,500-line netlist measured at about 8 ms.
-- 201 automated tests in 33 files, including property tests for the 10 design properties.
+- Automatic backups straight from KiCad and JLC EDA projects, found on any computer through the installers' registry entries.
+- 402 automated tests in 56 files, including property tests for the 10 design properties.
 
 ## What we learned
 
@@ -63,7 +65,7 @@ Built entirely in Kiro with a spec-driven workflow.
 
 ## What's next
 
-- More audit rules and more EDA formats.
+- More audit rules and more EDA formats (Altium through its own scripting).
 - Richer MCP tools and snapshot browsing.
 - Optional signed builds and other platforms (currently out of scope).
 
@@ -83,9 +85,9 @@ We used Kiro for the whole project. **Spec-driven development:** EARS requiremen
 
 ## Testing instructions for judges
 
-**Web demo (no install, nothing uploaded):** open https://jmvbj.github.io/spice-rewind/ and click **LOAD DEMO SAMPLES**. You get the RP2354A + AXP173 board, rev A vs rev B: the diff shows `- R13` and the audit shows the IO1 missing pull-up error. Click **LOAD RE-ANNOTATED DEMO**, then toggle **DESIGNATOR** / **TOPOLOGY** to see re-annotation noise disappear. Use **Changed nets only**, **COPY AI PACK**, **DOWNLOAD AI PACK (.md)** and **EXPORT REPORT (.md)** to try the rest. The `EN | 中文` switch changes the language, and **Sound** toggles audio.
+**Web demo (no install, nothing uploaded):** open https://jmvbj.github.io/spice-rewind/ and click **LOAD DEMO SAMPLES**. You get the RP2354A + AXP173 board, rev A vs rev B: the diff shows `- R13` (a 4.7k resistor) and the nets it touched. Click **LOAD RE-ANNOTATED DEMO**, then toggle **DESIGNATOR** / **TOPOLOGY** to see re-annotation noise disappear. Use **Changed nets only**, **COPY AI PACK**, **DOWNLOAD AI PACK (.md)** and **EXPORT REPORT (.md)** to try the rest. The `EN | 中文` switch changes the language, and **Sound** toggles audio.
 
-**Windows desktop app:** download the exe from the latest release and run it (portable, no install). If Windows SmartScreen warns (the build is unsigned), click **More info → Run anyway**. Click **WATCH FOLDER…**, choose an empty folder, then copy `samples/versionA.net` into it and afterwards `samples/versionB.net`. A notification and beep announce revision #2.
+**Windows desktop app:** download the exe from the latest release and run it (portable, no install). If Windows SmartScreen warns (the build is unsigned), click **More info → Run anyway**. Click **ADD FOLDER…**, choose an empty folder, then copy `samples/versionA.net` into it and afterwards `samples/versionB.net`. A notification and beep announce the new version. If KiCad 7+ or JLC EDA Pro 4.1.70+ is installed, a folder with one of their projects is backed up without any export.
 
 **Sample files:** `samples/versionA.net`, `samples/versionB.net`, `samples/versionC.net` in the repository.
 

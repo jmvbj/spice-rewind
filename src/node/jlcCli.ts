@@ -4,7 +4,7 @@
 // never touches an editor window that the user has open.
 import { cp, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, dirname, extname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { realFsDeps, runFile } from './kicadCli';
 import { registryInstallDirs } from './installLocations';
 import type { RegQueryFn } from './installLocations';
@@ -100,7 +100,7 @@ export async function findJlcCli(opts: FindJlcOptions = {}): Promise<FoundJlcCli
   if (saved && deps.exists(saved)) return { path: saved, source: 'setting' };
 
   const pathVar = env.PATH ?? env.Path ?? '';
-  for (const dir of pathVar.split(delimiter).filter((d) => d !== '')) {
+  for (const dir of pathVar.split(win ? ';' : ':').filter((d) => d !== '')) {
     const hit = inDir(dir);
     if (hit) return { path: hit, source: 'path' };
   }

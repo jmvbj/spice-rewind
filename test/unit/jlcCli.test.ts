@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseNetlist } from '../../src/core/index';
 import {
@@ -73,7 +73,7 @@ describe('findJlcCli', () => {
 
   it('finds the client on PATH under either name', async () => {
     const fs = fakeFs(['C:\\Tools\\easyeda-pro.exe']);
-    const r = await findJlcCli({ deps: fs, env: { PATH: `C:\\a${delimiter}C:\\Tools` }, platform: win, regQuery: noReg });
+    const r = await findJlcCli({ deps: fs, env: { PATH: `C:\\a;C:\\Tools` }, platform: win, regQuery: noReg });
     expect(r).toEqual({ path: 'C:\\Tools\\easyeda-pro.exe', source: 'path' });
   });
 

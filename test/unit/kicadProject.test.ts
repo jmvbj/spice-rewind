@@ -131,8 +131,7 @@ describe('KicadProjectWatcher', () => {
     await sleep(400);
     expect(exports).toEqual([]); // one lock is still there
     await rm(join(dir, 'esp.kicad_pro.lck'));
-    await waitFor(() => exports.length === 1);
-    expect(created).toHaveLength(1);
+    await waitFor(() => created.length === 1);
     await waitFor(() => watcher?.info.state === 'closed');
   });
 

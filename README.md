@@ -13,7 +13,7 @@ Built for Kiroween 2026, Resurrection category.
 
 ## Features
 
-- **Folder watcher and snapshot timeline.** The desktop app watches a folder and stores a snapshot of every new netlist revision in `.spicerewind/`. The whole folder is treated as one design history, so date-named JLC exports (`Netlist_Schematic1_2026-12-03.net`) become consecutive versions. Duplicates and unparseable files are skipped and reported.
+- **Folder watcher and snapshot timeline.** The desktop app watches one or more folders and stores a snapshot of every new netlist revision in one shared store (`%APPDATA%\spice-rewind\snapshots`). The whole folder is treated as one design history, so date-named JLC exports (`Netlist_Schematic1_2026-12-03.net`) become consecutive versions. Duplicates and unparseable files are skipped and reported.
 - **KiCad projects (automatic backup).** KiCad stores schematics as `.kicad_sch`, not netlists. When a watched folder contains a KiCad project, the app runs `kicad-cli sch export netlist` (found in the usual install paths or chosen in settings) into a temp directory and snapshots the result. Triggers: KiCad closes the project (lock file removed), app startup, 10 minutes idle after a schematic change, or the manual backup button. The app starts `kicad-cli` as a plain child process without a shell or admin rights. If it is missing or too old, the UI shows a specific reason and you can still export a `.net` by hand.
 - **JLC EDA projects (automatic backup).** For `.eprj`, `.eprj2` and `.eprj3` projects in a watched folder, the app drives the command line that the JLC EDA Pro client (4.1.70 or newer) ships with: it opens a temporary copy of the project in a hidden window, exports the Protel2 netlist with the official API and snapshots it. The client is found through the installer's registry entry, `PATH` and the usual folders, or chosen in the settings. The app never touches an editor window you have open: a project is backed up after the editor is closed. One export takes about 30 to 40 seconds in the background.
 - **Canonical SPICE.** Deterministic text output: ordering comes from content (natural sort of designators, numeric pin order), never from input order.
@@ -48,7 +48,7 @@ All channels share one pure engine in `src/core/`.
 
 ### Web demo
 1. Open https://jmvbj.github.io/spice-rewind/.
-2. Click **LOAD DEMO SAMPLES** (RP2354A + AXP173 board; rev B removed R13, the 4.7k pull-up on IO1/SCL). Look at the diff, the audit findings and the ASCII view.
+2. Click **LOAD DEMO SAMPLES** (RP2354A + AXP173 board; rev B removed R13, a 4.7k resistor between +3.3V and IO1). Look at the diff, the audit findings and the ASCII view.
 3. Click **LOAD RE-ANNOTATED DEMO**, then switch the diff between `designator` and `topology` mode.
 
 ### Windows portable exe or zip

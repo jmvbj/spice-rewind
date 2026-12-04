@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, join } from 'node:path';
+import { basename, join } from 'node:path';
 
 export type KicadErrorCode =
   | 'NOT_FOUND'
@@ -174,7 +174,7 @@ export function findKicadCli(opts: FindOptions = {}): FoundCli | null {
   if (saved && deps.exists(saved)) return { path: saved, source: 'setting' };
 
   const pathVar = env.PATH ?? env.Path ?? '';
-  for (const dir of pathVar.split(delimiter).filter((d) => d !== '')) {
+  for (const dir of pathVar.split(win ? ';' : ':').filter((d) => d !== '')) {
     const candidate = `${dir.replace(/[\\/]+$/, '')}${sep}${exe}`;
     if (deps.exists(candidate)) return { path: candidate, source: 'path' };
   }

@@ -5,6 +5,16 @@
 
 文中"用户"指项目所有者(不会编程,所有代码由代理编写)。
 
+> **最新状态(2026-12-04,覆盖下文中更早的描述)**
+> - 审计只基于 Canonical SPICE 视图(`parseSpice(generateSpice(model))`),`missing-i2c-pullup` 规则已删除。CLI 管道、直接审计、网页版和桌面端结果一致。下文 4.7、第 5 节、第 8 节已同步更正。
+> - 桌面端:可同时监视多个文件夹,所有快照写入同一个中央库 `%APPDATA%\spice-rewind\snapshots`;版本按主芯片分组为"项目",可加备注;设置为可折叠分组(常规、外观、快照库、KiCad、嘉立创 EDA、AI 审查连接);主题配色有对比度下限;AI 审阅可发送到用户配置的 OpenAI 兼容服务(密钥用系统加密保存)。
+> - KiCad 适配器:`src/node/kicadCli.ts`、`src/node/kicadProject.ts`,规格 `.kiro/specs/kicad-adapter/`。
+> - 嘉立创 EDA 适配器:`src/node/jlcCli.ts`、`src/node/jlcProject.ts`,规格 `.kiro/specs/jlceda-adapter/`。两者共用注册表安装目录查找 `src/node/installLocations.ts`。
+> - 打包产物:`release/SPICE-Rewind-0.1.0-portable.exe` 与 `release/SPICE-Rewind-0.1.0-win-x64.zip`。
+> - 依赖安全:`package.json` 的 `overrides` 把 `tar` 固定到 `^8.1.2`、`minimatch` 到 `^11.0.8`,`npm audit` 为 0。
+> - 构建前用 `scripts/cleanDirs.mjs` 逐个文件清空 `dist/web`、`dist/main`:本机 Node 24.12 的 `fs.rmSync(dir, {recursive: true})` 在含中文的路径下静默不删除(Vite 的 `emptyOutDir` 也受影响)。
+> - 测试:56 个文件、402 个用例。
+
 ---
 
 ## 1. 项目概述
@@ -269,14 +279,12 @@ pullupMinOhms: 1000    pullupMaxOhms: 10000    minDecoupling: 1
 | `single-ended-passive` | warn | 双端 R/C/L(位号匹配 `^[RCL]\d`)有引脚落在"只有它自己"的网络上 |
 | `unparseable-value` | info | 电阻(`^R\d`)的值解析不出(`parseValue` 返回 null);该电阻跳过依赖数值的规则 |
 | `bom-mismatch` | info | 同一位号字母类别内,相同值(不区分大小写)出现不同封装,列出 `位号=封装` |
-| `missing-i2c-pullup` | **error** | 见下"I2C 引脚名识别" |
 | `decoupling-count` | info | 对每个电源网络(非地),统计"一端接该电源、另一端接地"的电容 |
 | `decoupling-minimum` | warn | 上述电容数 < `minDecoupling` |
 | `power-ground-short` | **error** | 同一网络既是电源又是地;或 0 Ω 电阻一端为电源、另一端为地 |
 | `resistor-divider` | info | 某非电源非地网络上恰好有两个不同电阻,一个另一端接电源、另一个另一端接地,且两个阻值都可解析、电源网络名能解析出标称电压 → 输出 `Vout = Vnom * Rbot/(Rtop+Rbot)` |
 
-**I2C 引脚名识别**(`missingI2cPullup`):正则 `/SDA|SCL/i`。一个网络被认定为 I2C 网络,当且仅当**网络名**匹配,**或**该网络上任一引脚的 `partPinName` 匹配(例如 `QMC5883L-SCL`)。这就是样例里网络叫 `IO1` 却能被识别的原因。该网络需要至少一个电阻满足:位号 `^R\d`,该电阻**另一端**所在网络是电源网络,且(若阻值可解析)阻值在 `[pullupMinOhms, pullupMaxOhms]`;阻值不可解析时放行。找不到则报 error,文案含 `pull-up is missing`。`otherNet` 只对"恰好 2 个不同引脚号"的电阻生效。
-
+(原 `missing-i2c-pullup` 规则已删除:Canonical SPICE 不保存引脚名,该规则在 SPICE 视图下无法成立。)
 数值解析 `parseValue`:支持 `4.7k`、`10R`、`4k7`/`2R2`/`1M5`(后缀字母当小数点)、`0.1UF`、`100 ohm`、`1Ω`,后缀 `k K M m R r u U µ μ n N p P`(**注意 `M` 是 1e6,`m` 是 1e-3**),可带 `ohm`/`Ω`/`F`/`H` 单位。`nominalVoltage` 从网络名解析电压:`3V3`/`5V0`(中缀)或 `+3.3V`/`+5V`。
 
 ### 4.8 快照存储(`src/node/snapshotStore.ts`)
@@ -399,10 +407,10 @@ pullupMinOhms: 1000    pullupMaxOhms: 10000    minDecoupling: 1
 | 样例 | 含义 | 已验证的预期输出(本次实际运行 `dist/cli`) |
 |---|---|---|
 | `versionA.net` | 原始版本。72 个元件、43 个网络(`test/unit/samples.test.ts`) | `spiceaudit versionA.net` 退出码 **0**(无 error) |
-| `versionB.net` | 相对 A **删除了 R13(4.7k 上拉电阻,`Res_0603`/`R0603`)**。71 个元件 | `spicediff versionA.net versionB.net` 输出 `- R13 Res_0603 R0603 4.7k` 与 `# nets touched: +3.3V, IO1`。`spiceaudit versionB.net` 输出 `[error] missing-i2c-pullup: Net IO1 has no pull-up resistor (1000-10000 ohm) to a power net: pull-up is missing (components: -; nets: IO1)`,**退出码 2**,另有 `decoupling-minimum`(VBUS 0 个去耦电容,warn)、`floating-pin`(U2 pin 4,网络 IO2,warn)和若干 `decoupling-count` info。需求 6.12:IO1 失去引脚 `R13-1`,剩下 `U2-3` 与 `U4-1` |
-| `versionC.net` | 由 `scripts/makeVersionC.mjs` 从 B 生成:**纯重编号 12 个位号**(R1→R101、R2→R102、R3→R103、R5→R105、R6→R106、R7→R107、C1→C101 … C6→C106),其余不变。脚本用 latin1 往返保证未替换部分的字节(含 UTF-8 中文、CRLF)不变,并写出 `samples/versionC.net` 与 `src/web/samples/versionC.net` | `spicediff versionB.net versionC.net`(位号模式):12 个新增 + 12 个删除(共 24 行)与一长串 touched nets;`spicediff --mode topology versionB.net versionC.net` 输出 `No differences.`(**拓扑模式 0 差异**)。`spiceaudit versionC.net` 同 B,退出码 2 |
+| `versionB.net` | 相对 A **删除了 R13(4.7k 上拉电阻,`Res_0603`/`R0603`)**。71 个元件 | `spicediff versionA.net versionB.net` 输出 `- R13 Res_0603 R0603 4.7k` 与 `# nets touched: +3.3V, IO1`。`spiceaudit versionB.net` **退出码 0**(无 error),输出 `decoupling-minimum`(VBUS 0 个去耦电容,warn)、`floating-pin`(U2 pin 4,网络 IO2,warn)和若干 `decoupling-count` info。需求 6.12:IO1 失去引脚 `R13-1`,剩下 `U2-3` 与 `U4-1` |
+| `versionC.net` | 由 `scripts/makeVersionC.mjs` 从 B 生成:**纯重编号 12 个位号**(R1→R101、R2→R102、R3→R103、R5→R105、R6→R106、R7→R107、C1→C101 … C6→C106),其余不变。脚本用 latin1 往返保证未替换部分的字节(含 UTF-8 中文、CRLF)不变,并写出 `samples/versionC.net` 与 `src/web/samples/versionC.net` | `spicediff versionB.net versionC.net`(位号模式):12 个新增 + 12 个删除(共 24 行)与一长串 touched nets;`spicediff --mode topology versionB.net versionC.net` 输出 `No differences.`(**拓扑模式 0 差异**)。`spiceaudit versionC.net` 同 B,退出码 0 |
 
-管道检查:`node dist/cli/eda2spice.js samples/versionB.net | node dist/cli/spiceaudit.js` 退出码为 **0**(漏报 IO1 的 I2C 缺上拉),原因见第 8 节第 1 条。
+管道检查:`node dist/cli/eda2spice.js samples/versionB.net | node dist/cli/spiceaudit.js` 与直接审计结果相同(审计只读 SPICE 视图)。
 
 网页版 `Load Demo Samples` 对应 A→B;`Load Re-annotated Demo` 对应 B→C,UI 会在 `DiffPane` 里显示"位号模式比拓扑模式多出 N 项"的说明。
 
@@ -473,7 +481,7 @@ npm.cmd run typecheck    # tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core
 
 ## 8. 已知问题与限制
 
-1. **管道 `eda2spice | spiceaudit` 会漏报 I2C 缺上拉**:Canonical SPICE 不携带 `partPinName`(如 `QMC5883L-SCL`),管道里只剩网络名,而样例的网络叫 `IO1`,不含 `SDA`/`SCL`。已验证:对 `versionB.net` 直接 `spiceaudit` 退出码 2,经管道退出码 0。需要完整检查时对**原始网表**运行 `spiceaudit`。`README.md` 的 Known limitations 与此一致。
+1. **审计只看 SPICE 文本**:需要引脚名的检查(如 I2C 上拉)不提供;换来的是管道、直接审计、桌面端结果一致。
 2. **`parseSpice` 有损**:引脚序号改为 1..n、地网络变 `GND`、自动网络变命名网络、NC 引脚进 `""` 网络、`__PAD_n` 占位网络(见 4.5)。
 3. **拓扑匹配不是严格图同构**:仅基于 `partType + footprint + value + 每引脚网络身份` 的签名配对,再按相同位号做第二轮;在高度对称的电路中配对可能不唯一【推测/需验证】。
 4. **仅 Windows**(便携 exe,`x64`);macOS 构建在范围外。

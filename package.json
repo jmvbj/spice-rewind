@@ -14,11 +14,11 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json --noEmit",
     "make:icon": "node scripts/makeIcon.mjs",
     "make:splash": "node scripts/makeSplash.mjs",
-    "build:web": "vite build",
-    "build:pages": "vite build && node scripts/postbuildPages.mjs",
+    "build:web": "node scripts/cleanDirs.mjs dist/web && vite build",
+    "build:pages": "node scripts/cleanDirs.mjs dist/web && vite build && node scripts/postbuildPages.mjs",
     "build:cli": "vite build -c vite.cli.config.ts",
     "build:mcp": "vite build -c vite.mcp.config.ts",
-    "build:electron": "vite build && vite build -c vite.electron.config.ts && vite build -c vite.electron.config.ts --mode preload",
+    "build:electron": "node scripts/cleanDirs.mjs dist/web dist/main && vite build && vite build -c vite.electron.config.ts && vite build -c vite.electron.config.ts --mode preload",
     "build:desktop": "npm run build:electron && electron-builder --win portable zip",
     "start:desktop": "npm run build:electron && electron ."
   },
@@ -40,5 +40,9 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "tar": "^8.1.2",
+    "minimatch": "^11.0.8"
   }
 }
