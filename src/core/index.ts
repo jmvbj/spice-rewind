@@ -1,5 +1,5 @@
 // Pure, platform-free core engine entry point (no Node/DOM imports allowed here).
-export const CORE_VERSION = "0.1.0";
+export const CORE_VERSION = "0.1.1";
 
 export * from './types';
 export { detectFormat } from './detect';

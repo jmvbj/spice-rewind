@@ -227,6 +227,42 @@ describe('KicadProjectWatcher', () => {
     expect(watcher.info.lastError).toBeUndefined();
   });
 
+  it('does not loop on the lock file that kicad-cli itself creates and removes while exporting', async () => {
+    // Measured with kicad-cli 10: an export writes ~<project>.kicad_pro.lck next to the project and deletes it again.
+    const own: ExportFn = async (sch) => {
+      exports.push(sch);
+      const lock = join(dir, '~esp.kicad_pro.lck');
+      await writeFile(lock, '{"hostname":"x"}');
+      await sleep(150);
+      await rm(lock, { force: true });
+      await sleep(30);
+      return { ok: true, value: `(export ${exports.length})` };
+    };
+    watcher = await KicadProjectWatcher.start(dir, 'esp', own, sink, { onState: (i) => states.push(i.state) }, {
+      idleMs: 60_000,
+      lockPollMs: 60_000,
+      ownLockGraceMs: 300,
+      isKicadRunning: async () => running,
+    });
+    expect(exports).toHaveLength(1);
+    await sleep(1200);
+    expect(exports).toHaveLength(1);
+    expect(watcher.info.state).toBe('closed');
+  });
+
+  it('still notices a project the user opened while the app was exporting', async () => {
+    const slow: ExportFn = async (sch) => {
+      exports.push(sch);
+      await writeFile(join(dir, 'esp.kicad_sch.lck'), 'user');
+      await sleep(100);
+      return { ok: true, value: `(export ${exports.length})` };
+    };
+    watcher = await KicadProjectWatcher.start(dir, 'esp', slow, sink, {}, { idleMs: 60_000, lockPollMs: 60_000, ownLockGraceMs: 200, isKicadRunning: async () => true });
+    await waitFor(() => watcher?.info.state === 'open');
+    await rm(join(dir, 'esp.kicad_sch.lck'));
+    await waitFor(() => exports.length === 2);
+  });
+
   it('stop() is idempotent and ends all activity', async () => {
     await writeFile(join(dir, 'esp.kicad_sch.lck'), 'user');
     watcher = await begin({ idleMs: 100 });

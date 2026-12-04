@@ -5,6 +5,7 @@
 // from an open project. At most one export per project runs at a time.
 import { watch as chokidarWatch } from 'chokidar';
 import type { FSWatcher } from 'chokidar';
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { runFile, systemTool } from './kicadCli';
 import type { KicadError, KicadResult } from './kicadCli';
@@ -16,6 +17,11 @@ export type KicadTrigger = 'lock-closed' | 'startup' | 'idle' | 'manual' | 'stal
 
 export const DEFAULT_IDLE_MS = 10 * 60 * 1000;
 export const DEFAULT_LOCK_POLL_MS = 30 * 1000;
+/**
+ * kicad-cli itself creates and removes the project lock file while it exports. Lock events during an export
+ * and for this long afterwards are ours, not the user's; the real locks are read from the folder afterwards.
+ */
+export const OWN_LOCK_GRACE_MS = 2000;
 
 export interface KicadProjectInfo {
   /** Project name: the base name of the .kicad_pro file. */
@@ -48,6 +54,7 @@ export interface KicadWatcherCallbacks {
 export interface KicadWatcherOptions {
   idleMs?: number;
   lockPollMs?: number;
+  ownLockGraceMs?: number;
   isKicadRunning?: RunningFn;
   usePolling?: boolean;
 }
@@ -92,6 +99,9 @@ export class KicadProjectWatcher {
   private inFlight: Promise<KicadSnapshotOutcome> | undefined;
   private rerun = false;
   private staleHandled = false;
+  /** Until this time lock events come from our own kicad-cli run and are ignored. */
+  private ignoreLocksUntil = 0;
+  private resyncTimer: NodeJS.Timeout | undefined;
   private current: KicadProjectInfo;
 
   private constructor(
@@ -140,6 +150,7 @@ export class KicadProjectWatcher {
       });
       this.watcher = w;
       const onAddOrChange = (p: string): void => {
+        if (isLockFile(p) && this.ownLockEvent()) return;
         if (isLockFile(p)) {
           this.locks.add(p);
           this.staleHandled = false;
@@ -152,7 +163,7 @@ export class KicadProjectWatcher {
       w.on('add', onAddOrChange);
       w.on('change', onAddOrChange);
       w.on('unlink', (p: string) => {
-        if (!isLockFile(p)) return;
+        if (!isLockFile(p) || this.ownLockEvent()) return;
         this.locks.delete(p);
         if (this.locks.size === 0 && this.ready) void this.trigger('lock-closed');
       });
@@ -163,6 +174,34 @@ export class KicadProjectWatcher {
         void this.onFirstScan().finally(resolve);
       });
     });
+  }
+
+  /** True while our own export runs, and shortly after it, when lock files appear and disappear because of kicad-cli. */
+  private ownLockEvent(): boolean {
+    return this.inFlight !== undefined || Date.now() < this.ignoreLocksUntil;
+  }
+
+  /** Reads the lock files that really exist now (after our export, whose own lock events were ignored). */
+  private async resyncLocks(): Promise<void> {
+    if (this.stopped) return;
+    let names: string[];
+    try {
+      names = await readdir(this.folder);
+    } catch (e) {
+      console.error(`kicadProject(${this.name}): cannot list the folder: ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
+    const hadLocks = this.locks.size > 0;
+    this.locks.clear();
+    for (const n of names) if (isLockFile(n)) this.locks.add(join(this.folder, n));
+    if (this.stopped || this.inFlight) return;
+    if (this.locks.size > 0 && !hadLocks) {
+      // The user opened the project while we exported.
+      this.staleHandled = false;
+      this.setState('open');
+    } else if (this.locks.size === 0 && this.current.state === 'open') {
+      this.setState('closed');
+    }
   }
 
   /** After the first scan: export when the project is closed, or when its locks are stale. */
@@ -223,6 +262,14 @@ export class KicadProjectWatcher {
     }
     const run = this.runExport().finally(() => {
       this.inFlight = undefined;
+      const grace = this.options.ownLockGraceMs ?? OWN_LOCK_GRACE_MS;
+      this.ignoreLocksUntil = Date.now() + grace;
+      if (this.resyncTimer) clearTimeout(this.resyncTimer);
+      this.resyncTimer = setTimeout(() => {
+        this.resyncTimer = undefined;
+        void this.resyncLocks();
+      }, grace + 50);
+      this.resyncTimer.unref?.();
       if (this.rerun && !this.stopped) {
         this.rerun = false;
         void this.trigger('manual');
@@ -274,6 +321,7 @@ export class KicadProjectWatcher {
     this.stopped = true;
     if (this.idleTimer) clearTimeout(this.idleTimer);
     if (this.pollTimer) clearInterval(this.pollTimer);
+    if (this.resyncTimer) clearTimeout(this.resyncTimer);
     const w = this.watcher;
     this.watcher = undefined;
     try {

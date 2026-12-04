@@ -69,7 +69,7 @@ const projectField = z
   .describe('Project id or name (see list_projects). Defaults to the project of the latest snapshot. Versions of different projects are never compared.');
 
 export function createServer(defaultFolder?: string): McpServer {
-  const server = new McpServer({ name: 'spice-rewind', version: '0.1.0' });
+  const server = new McpServer({ name: 'spice-rewind', version: '0.1.1' });
 
   const resolveFolder = (folder?: string): string =>
     resolve(folder ?? defaultFolder ?? process.env[FOLDER_ENV] ?? process.cwd());
